@@ -426,7 +426,7 @@ function vGacha(){
   const n = S.novels.find(x => x.id === gq.novel), m = S.songs.find(x => x.id === gq.song);
   const any = S.novels.length || S.songs.length, picked = n || m;
   return bar('랜덤 뽑기') + `<main class="gacha">
-    <p class="meta" style="margin:0">웹소설 하나 + 음악 하나를 한 쌍으로 뽑아요 · 웹소설 ${S.novels.length} · 음악 ${S.songs.length}</p>
+    <p class="meta" style="margin:0">웹소설 하나 + 음악 하나를 한 쌍으로 뽑아요<br>웹소설 ${S.novels.length} · 음악 ${S.songs.length}</p>
     <div class="screen" id="gscreen" aria-live="polite">${picked ? pairHTML(n, m) : any
       ? `<div class="k">READY</div><div class="t">리모컨을 눌러 뽑기</div><div class="s">오늘 읽을 소설과 같이 들을 노래</div>`
       : `<div class="k">NO SIGNAL</div><div class="t">뽑을 항목이 없어요</div><div class="s">MP3 플레이어에서 웹소설을, 이어폰에서 음악을 먼저 등록해 주세요.</div>`}</div>
