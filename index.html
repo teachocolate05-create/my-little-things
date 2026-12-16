@@ -431,11 +431,12 @@ function vGacha(){
       ? `<div class="k">READY</div><div class="t">리모컨을 눌러 뽑기</div><div class="s">오늘 읽을 소설과 같이 들을 노래</div>`
       : `<div class="k">NO SIGNAL</div><div class="t">뽑을 항목이 없어요</div><div class="s">MP3 플레이어에서 웹소설을, 이어폰에서 음악을 먼저 등록해 주세요.</div>`}</div>
     <button class="remote-btn" id="remoteBtn" data-act="roll" aria-label="뽑기" ${any ? '' : 'disabled'}><img class="px" src="${IMG.rem}" alt=""></button>
-    ${picked ? `<div class="row" style="margin-top:18px"><button class="btn dark full" data-act="roll">둘 다 다시 뽑기</button></div>
+    ${picked ? `<div class="row" style="margin-top:18px"><button class="btn dark full" data-act="roll">다시 뽑기</button></div>
       <div class="two" style="margin-top:12px">
-        <div style="display:grid;gap:8px;align-content:start">${n ? `<button class="btn" data-act="nav" data-v="novel" data-id="${esc(n.id)}">웹소설 상세</button><button class="btn sm" data-act="roll" data-only="novel" ${S.novels.length > 1 ? '' : 'disabled'}>소설만 다시</button>` : `<button class="btn sm" data-act="nav" data-v="novelForm">웹소설 등록</button>`}</div>
-        <div style="display:grid;gap:8px;align-content:start">${m ? `<button class="btn" data-act="nav" data-v="song" data-id="${esc(m.id)}">음악 상세</button>${linkBtn(m, 'btn sm')}<button class="btn sm" data-act="roll" data-only="song" ${S.songs.length > 1 ? '' : 'disabled'}>음악만 다시</button>` : `<button class="btn sm" data-act="nav" data-v="songForm">음악 등록</button>`}</div>
-      </div>`
+        ${n ? `<button class="btn" data-act="nav" data-v="novel" data-id="${esc(n.id)}">소설 상세</button>` : `<button class="btn" data-act="nav" data-v="novelForm">웹소설 등록</button>`}
+        ${m ? `<button class="btn" data-act="nav" data-v="song" data-id="${esc(m.id)}">음악 상세</button>` : `<button class="btn" data-act="nav" data-v="songForm">음악 등록</button>`}
+      </div>
+      ${m && safeLink(m.link) ? `<div style="margin-top:12px">${linkBtn(m, 'btn full')}</div>` : ''}`
     : `<div class="row" style="margin-top:18px">${any ? `<button class="btn dark full" data-act="roll">뽑기</button>` : `<button class="btn grow" data-act="nav" data-v="novelForm">웹소설 등록</button><button class="btn grow" data-act="nav" data-v="songForm">음악 등록</button>`}</div>`}
   </main>`;
 }
