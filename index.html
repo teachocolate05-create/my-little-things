@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MY LITTLE THINGS</title>
+<meta name="claude:search" content="MY LITTLE THINGS is a mobile-first personal archive web app in black-and-white pixel art. Tapping a cow-print pouch unzips it to reveal an MP3 player, wired earphones and a remote; each opens a different archive: web novel log, music and playlist archive, and a random pick. Records stay in the browser with JSON backup and restore, like a small diary or collection tracker.">
+<meta name="theme-color" content="#e8e8e4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="LITTLE THINGS">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8e8e4,#141414);--floor:light-dark(#dcdcd7,#1d1d1d);--card:light-dark(#f7f7f4,#242424);--ink:light-dark(#141414,#ededea);--mute:light-dark(#6a6a66,#9b9b96);--soft:light-dark(#cfcfca,#333);--danger:light-dark(#141414,#ededea);--px:'Galmuri11','Galmuri9',ui-monospace,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--px);overflow-x:clip;-webkit-font-smoothing:none}
+button,input,select,textarea{font:inherit;color:inherit}
+img.px{image-rendering:pixelated;image-rendering:crisp-edges;-webkit-user-drag:none;user-select:none;pointer-events:none;display:block;width:100%;height:auto}
+:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.brand{text-align:center;padding:22px 0 6px}
+.brand h1{margin:0;font-size:22px;letter-spacing:.06em;font-weight:400}
+.brand p{margin:2px 0 0;color:var(--mute);font-size:12px}
+.room{position:relative;width:100%;aspect-ratio:1/1.12;margin:10px auto 0;background:var(--floor);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);
+ background-image:linear-gradient(var(--soft) 2px,transparent 2px),linear-gradient(90deg,var(--soft) 2px,transparent 2px);background-size:24px 24px;background-position:-2px -2px}
+.hint{text-align:center;color:var(--mute);font-size:13px;margin:18px 0 0;animation:blink 1.4s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.obj{position:absolute;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+.obj .tag{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:var(--card);border:2px solid var(--ink);padding:1px 7px;line-height:1.5}
+.obj:active img{transform:translateY(3px)}
+.pouch{left:9%;top:25%;width:82%}
+.pouch .zip{position:absolute;left:12%;right:9%;top:6.5%;height:4.5%;pointer-events:none}
+.pouch .gap{position:absolute;right:0;top:0;height:100%;width:0;background:#111;box-shadow:0 3px 0 #555}
+.pouch .pull{position:absolute;right:-3%;top:-40%;width:7%;height:180%;background:#c9c9c9;border:3px solid #111;opacity:0}
+.pouch.opening .gap{animation:zipg .55s steps(10) forwards}
+.pouch.opening .pull{opacity:1;animation:zipp .55s steps(10) forwards}
+@keyframes zipg{to{width:100%}}
+@keyframes zipp{to{right:97%}}
+.pouch.gone{animation:poof .28s steps(4) forwards}
+@keyframes poof{40%{transform:scale(1.04,.92)}to{transform:scale(.6,.2) translateY(40%);opacity:0}}
+.it-mp3{left:5%;top:5%;width:52%}
+.it-rem{left:68%;top:9%;width:22%}
+.it-ear{left:17%;top:53%;width:66%}
+.it-mp3 .tag{top:100%;margin-top:4px;left:38%}
+.it-rem .tag{top:100%;margin-top:6px}
+.it-ear .tag{top:100%;margin-top:2px;left:48%}
+.pop{animation:pop .36s steps(6) backwards}
+@keyframes pop{from{transform:translateY(18%) scale(.55);opacity:0}}
+.below{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:28px}
+.note{font-size:12px;color:var(--mute);text-align:center;margin:12px 0 0}
+</style>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--bg);padding:12px 0 10px;margin-top:env(safe-area-inset-top,0);border-bottom:3px solid var(--ink)}
+.bar .back{flex:none;width:44px;height:44px;border:2px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);font-size:20px;cursor:pointer}
+.bar .back:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.crumb{flex:1;font-size:12px;color:var(--mute);line-height:1.35}
+.crumb b{display:block;color:var(--ink);font-size:18px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .mini{flex:none;width:46px}
+main{padding-top:14px;flex:1}
+.btn{min-height:44px;padding:8px 14px;border:2px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);cursor:pointer;font-size:14px}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:13px;box-shadow:2px 2px 0 var(--ink)}
+.btn.full{width:100%}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.search{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:2px solid var(--ink);background:var(--card);border-radius:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 2px 6px;scrollbar-width:none}
+.chip{flex:none;min-height:34px;padding:3px 11px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-size:13px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.seg button{min-height:44px;border:0;background:var(--card);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.card{display:block;width:100%;text-align:left;border:2px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);padding:11px 13px;cursor:pointer}
+button.card:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.card h3{margin:0;font-size:16px;font-weight:400;overflow-wrap:anywhere}
+.meta{color:var(--mute);font-size:12px;overflow-wrap:anywhere}
+.badge{display:inline-block;font-size:11px;border:2px solid var(--ink);padding:0 6px;line-height:1.6;vertical-align:2px;margin-right:4px}
+.badge.on{background:var(--ink);color:var(--bg)}
+.stars{letter-spacing:1px;font-size:13px}
+.bar2{height:10px;border:2px solid var(--ink);margin-top:7px;background:var(--bg)}
+.bar2 i{display:block;height:100%;background:var(--ink)}
+.empty{border:2px dashed var(--mute);padding:28px 16px;text-align:center;color:var(--mute);margin-top:14px}
+.empty .btn{margin-top:14px}
+.sec{margin-top:20px}
+.sec>h2{font-size:13px;font-weight:400;color:var(--mute);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.box{border:2px solid var(--ink);background:var(--card);padding:12px 14px}
+.prose{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.quote{border-left:6px solid var(--ink);padding:6px 0 6px 12px;margin:0}
+.quote+.quote{margin-top:10px}
+.quote .meta{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+dl.info{display:grid;grid-template-columns:5.5em 1fr;gap:4px 10px;margin:0}
+dl.info dt{color:var(--mute);font-size:13px}dl.info dd{margin:0;overflow-wrap:anywhere}
+.big h2{font-size:24px;line-height:1.25;margin:0 0 4px;font-weight:400;overflow-wrap:anywhere}
+form label{display:block;margin-top:14px;font-size:13px;color:var(--mute)}
+form input:not([type=checkbox]),form textarea,form select{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px;padding:8px 10px;border:2px solid var(--ink);background:var(--card);border-radius:0;font-family:var(--px)}
+form textarea{min-height:96px;resize:vertical;line-height:1.55}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.starpick{display:flex;gap:2px;margin-top:4px}
+.starpick button{width:44px;height:44px;border:0;background:none;font-size:24px;cursor:pointer;color:var(--ink)}
+.formbtns{display:flex;gap:10px;margin-top:22px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(6px + env(safe-area-inset-bottom))}
+.formbtns .btn{flex:1}
+.pl-row{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;border:2px solid var(--ink);background:var(--card);padding:6px 8px}
+.pl-row .n{color:var(--mute);font-size:12px;text-align:center}
+.pl-row .t{cursor:pointer;background:none;border:0;text-align:left;padding:4px 0}
+.pl-row .ctl{display:flex;gap:4px}
+.ico{width:36px;height:36px;border:2px solid var(--ink);background:var(--bg);cursor:pointer;font-size:14px;padding:0}
+.ico:disabled{opacity:.3}
+.check{display:flex;align-items:center;gap:10px;padding:10px 6px;border-bottom:2px dotted var(--soft);cursor:pointer;margin:0;color:var(--ink)}
+.check input{width:22px;height:22px;accent-color:#141414;flex:none}
+</style>
+
+<style>
+.gacha{text-align:center}
+.remote-btn{width:38%;max-width:170px;margin:16px auto 0;border:0;background:none;cursor:pointer;display:block;padding:0}
+.remote-btn:active img{transform:translateY(4px)}
+.remote-btn.shake img{animation:shk .5s steps(5)}
+@keyframes shk{25%{transform:translateX(-5px) rotate(-4deg)}75%{transform:translateX(5px) rotate(4deg)}}
+.screen{margin:18px auto 0;border:3px solid var(--ink);background:#151515;color:#e9e9e5;box-shadow:5px 5px 0 var(--ink);padding:18px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.screen .k{font-size:11px;color:#9a9a95}
+.screen .t{font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+.screen .s{font-size:13px;color:#bdbdb8;overflow-wrap:anywhere}
+.screen.roll .t{animation:blink .12s steps(2) infinite}
+.dim{position:fixed;inset:0;background:rgb(0 0 0/.5);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+@media(min-width:600px){.dim{align-items:center}}
+.dlg{width:100%;max-width:440px;max-height:86vh;overflow:auto;background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 #000;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+.dlg h3{margin:0 0 8px;font-size:18px;font-weight:400}
+.dlg p{margin:0 0 6px;white-space:pre-line}
+.dlg .acts{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;z-index:30;font-size:13px;max-width:90vw}
+textarea.json{width:100%;min-height:140px;font:12px/1.4 ui-monospace,monospace;border:2px solid var(--ink);background:var(--bg);padding:8px;margin-top:10px}
+</style>
+
+<div id="app"><div class="brand"><h1>MY LITTLE THINGS</h1><p>personal archive</p></div></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const KEY = 'mlt.v1', UNDO = 'mlt.undo';
+const IMG = {pouch:'assets/pouch.png', mp3:'assets/mp3.png', ear:'assets/earphones.png', rem:'assets/remote.png'};
+const STATUS = ['연재 중','완결','휴재'];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const fmtDate = t => { if (!t) return ''; const d = new Date(t); return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`; };
+const stars = n => n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- 저장 ----------
+const blank = () => ({novels:[], songs:[], playlists:[], meta:{lastBackup:null}});
+let S = blank(), storageOK = true;
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch(e) { storageOK = false; }
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+  catch(e){ storageOK = false; toast('브라우저 저장에 실패했어요. 백업을 해 두세요.'); }
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+
+// ---------- 공용 UI ----------
+let toastT;
+function toast(msg){
+  document.querySelector('.toast')?.remove(); clearTimeout(toastT);
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t);
+  toastT = setTimeout(() => t.remove(), 2200);
+}
+function dialog({title, body = '', html = '', buttons}){
+  return new Promise(res => {
+    const d = document.createElement('div'); d.className = 'dim';
+    d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${body ? `<p>${esc(body)}</p>` : ''}${html}<div class="acts">${
+      buttons.map((b,i) => `<button class="btn ${b.dark ? 'dark' : ''} full" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    const close = v => { d.remove(); res(v); };
+    d.addEventListener('click', e => {
+      if (e.target === d) return close(null);
+      const b = e.target.closest('[data-i]'); if (b) close(buttons[+b.dataset.i].value);
+    });
+    document.body.append(d); d.querySelector('.dark,[data-i]')?.focus();
+  });
+}
+const confirmDel = name => dialog({title:'삭제할까요?', body:`"${name}"\n삭제하면 되돌릴 수 없어요.`, buttons:[{label:'삭제', value:true, dark:true},{label:'취소', value:false}]});
+
+// ---------- 내비게이션 ----------
+let nav = {v:'pouch'};
+const ITEM = {
+  novels:{img:'mp3', name:'MP3 플레이어', area:'웹소설 아카이브'},
+  music:{img:'ear', name:'유선 이어폰', area:'음악 아카이브'},
+  gacha:{img:'rem', name:'리모컨', area:'랜덤 뽑기'},
+  backup:{img:null, name:'파우치', area:'백업 · 복원'}
+};
+const parentOf = {novel:'novels', novelForm:'novels', song:'music', songForm:'music', playlist:'music', playlistForm:'music'};
+function go(v, p = {}, push = true){
+  nav = Object.assign({v}, p);
+  if (push) { try { history.pushState(nav, ''); } catch(e){} }
+  render(); window.scrollTo(0, 0);
+}
+function back(){
+  const fb = () => go(parentOf[nav.v] || 'items', {}, false);
+  if (history.state && history.state.v && history.state.v !== 'items' && history.state.v !== 'pouch') {
+    const was = nav; try { history.back(); } catch(e){ return fb(); }
+    setTimeout(() => { if (nav === was) fb(); }, 350); return;
+  }
+  fb();
+}
+// 저장 후: 새 항목이면 폼 자리를 상세로 바꾸고, 수정이면 이전(상세) 화면으로
+function afterSave(v, id, wasEdit){
+  toast('저장했어요');
+  if (wasEdit) return back();
+  nav = {v, id}; try { history.replaceState(nav, ''); } catch(e){} render(); window.scrollTo(0,0);
+}
+window.addEventListener('popstate', e => { nav = e.state || {v:'items'}; render(); });
+try { history.replaceState(nav, ''); } catch(e){}
+
+function bar(title){
+  const area = ITEM[nav.v] ? nav.v : parentOf[nav.v];
+  const it = ITEM[area];
+  return `<header class="bar"><button class="back" data-act="back" aria-label="뒤로">‹</button>
+    <div class="crumb">${esc(it.name)} › ${esc(it.area)}<b>${esc(title)}</b></div>
+    ${it.img ? `<div class="mini"><img class="px" src="${IMG[it.img]}" alt=""></div>` : ''}</header>`;
+}
+
+// ---------- 화면: 파우치 / 물건 ----------
+const brand = `<div class="brand"><h1>MY LITTLE THINGS</h1><p>personal archive</p></div>`;
+function vPouch(){
+  return `${brand}<div class="room">
+    <button class="obj pouch" id="pouch" data-act="open" aria-label="파우치 열기">
+      <img class="px" src="${IMG.pouch}" alt="소 무늬 파우치">
+    </button></div>
+    <p class="hint">파우치를 눌러 열어 보세요</p>`;
+}
+function vItems(anim){
+  const a = anim ? 'pop' : '';
+  const n = S.novels.length + S.songs.length;
+  const days = S.meta.lastBackup ? Math.floor((Date.now() - S.meta.lastBackup) / 864e5) : null;
+  const remind = n && (days === null || days >= 14);
+  return `${brand}<div class="room">
+    <button class="obj it-mp3 ${a}" data-act="nav" data-v="novels" aria-label="MP3 플레이어 – 웹소설 아카이브"><img class="px" src="${IMG.mp3}" alt=""><span class="tag">MP3 · 웹소설</span></button>
+    <button class="obj it-ear ${a}" style="animation-delay:.07s" data-act="nav" data-v="music" aria-label="유선 이어폰 – 음악 아카이브"><img class="px" src="${IMG.ear}" alt=""><span class="tag">이어폰 · 음악</span></button>
+    <button class="obj it-rem ${a}" style="animation-delay:.14s" data-act="nav" data-v="gacha" aria-label="리모컨 – 랜덤 뽑기"><img class="px" src="${IMG.rem}" alt=""><span class="tag">리모컨 · 뽑기</span></button>
+  </div>
+  <div class="below"><button class="btn sm" data-act="close">파우치로 돌아가기</button><button class="btn sm" data-act="nav" data-v="backup">백업 · 복원</button></div>
+  <p class="note">웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}${
+    remind ? `<br>마지막 백업: ${days === null ? '아직 없음' : days + '일 전'} — 가끔 백업해 두세요` : ''}${storageOK ? '' : '<br>이 브라우저에서는 저장이 되지 않아요'}</p>`;
+}
+function openPouch(){
+  nav = {v:'items'}; try { history.replaceState(nav, ''); } catch(e){}
+  render(); window.scrollTo(0, 0);
+}
+function closePouch(){
+  nav = {v:'pouch'}; try { history.replaceState(nav, ''); } catch(e){}
+  render(); window.scrollTo(0, 0);
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- 웹소설 ----------
+let nq = {q:'', status:'', genre:''};
+function vNovels(){
+  const genres = [...new Set(S.novels.map(n => n.genre).filter(Boolean))].sort();
+  return bar('작품 목록') + `<main>
+    <div class="row"><input class="search grow" id="nsearch" type="search" placeholder="작품명 · 작가 · 플랫폼 검색" value="${esc(nq.q)}"><button class="btn dark" data-act="nav" data-v="novelForm">+ 등록</button></div>
+    <div class="chips">${['', ...STATUS].map(s => `<button class="chip" data-act="nstatus" data-s="${esc(s)}" aria-pressed="${nq.status === s}">${s || '전체'}</button>`).join('')}</div>
+    ${genres.length ? `<div class="chips" style="padding-top:0">${['', ...genres].map(g => `<button class="chip" data-act="ngenre" data-g="${esc(g)}" aria-pressed="${nq.genre === g}">${g ? esc(g) : '모든 장르'}</button>`).join('')}</div>` : ''}
+    <div id="nlist">${novelList()}</div>
+  </main>`;
+}
+function novelList(){
+  const q = nq.q.trim().toLowerCase();
+  const list = S.novels.filter(n => (!nq.status || n.status === nq.status) && (!nq.genre || n.genre === nq.genre) &&
+    (!q || [n.title, n.author, n.platform].join(' ').toLowerCase().includes(q))).sort((a,b) => b.updated - a.updated);
+  return !S.novels.length ? `<div class="empty">아직 등록한 웹소설이 없어요.<br><button class="btn" data-act="nav" data-v="novelForm">첫 작품 등록하기</button></div>`
+    : !list.length ? `<div class="empty">조건에 맞는 작품이 없어요.</div>`
+    : `<ul class="list">${list.map(novelCard).join('')}</ul>`;
+}
+function novelCard(n){
+  const pct = n.totalEp ? Math.min(100, Math.round(n.readEp / n.totalEp * 100)) : null;
+  return `<li><button class="card" data-act="nav" data-v="novel" data-id="${esc(n.id)}">
+    <div><span class="badge ${n.status === '연재 중' ? 'on' : ''}">${esc(n.status)}</span>${n.genre ? `<span class="badge">${esc(n.genre)}</span>` : ''}</div>
+    <h3>${esc(n.title)}</h3>
+    <div class="meta">${esc([n.author, n.platform].filter(Boolean).join(' · '))}${n.rating ? ` <span class="stars">${stars(n.rating)}</span>` : ''}</div>
+    <div class="meta">${n.readEp ? `${n.readEp}화까지 읽음${n.totalEp ? ` / ${n.totalEp}화` : ''}` : '읽은 회차 없음'}${n.progress ? ' · ' + esc(n.progress) : ''}</div>
+    ${pct !== null ? `<div class="bar2"><i style="width:${pct}%"></i></div>` : ''}
+  </button></li>`;
+}
+function vNovel(){
+  const n = S.novels.find(x => x.id === nav.id); if (!n) return notFound();
+  const pct = n.totalEp ? Math.min(100, Math.round(n.readEp / n.totalEp * 100)) : null;
+  return bar('작품 상세') + `<main>
+    <div class="big"><div><span class="badge ${n.status === '연재 중' ? 'on' : ''}">${esc(n.status)}</span>${n.genre ? `<span class="badge">${esc(n.genre)}</span>` : ''}</div>
+      <h2>${esc(n.title)}</h2>${n.rating ? `<div class="stars" style="font-size:18px">${stars(n.rating)}</div>` : ''}</div>
+    <div class="sec box"><dl class="info"><dt>작가</dt><dd>${esc(n.author) || '-'}</dd><dt>플랫폼</dt><dd>${esc(n.platform) || '-'}</dd><dt>등록일</dt><dd>${fmtDate(n.created)}</dd></dl></div>
+    <div class="sec"><h2>읽은 회차 · 진행 상황</h2><div class="box">
+      <div class="row"><div class="grow" style="font-size:20px">${n.readEp || 0}화${n.totalEp ? ` <span class="meta">/ ${n.totalEp}화 · ${pct}%</span>` : ''}</div>
+        <button class="btn sm" data-act="ep" data-d="-1" aria-label="한 화 빼기">−1</button><button class="btn sm dark" data-act="ep" data-d="1">+1화</button></div>
+      ${pct !== null ? `<div class="bar2"><i style="width:${pct}%"></i></div>` : ''}
+      ${n.progress ? `<p class="prose" style="margin-top:8px">${esc(n.progress)}</p>` : ''}</div></div>
+    <div class="sec"><h2>감상 · 메모</h2><div class="box">${n.review ? `<p class="prose">${esc(n.review)}</p>` : '<p class="meta" style="margin:0">아직 남긴 감상이 없어요.</p>'}</div></div>
+    <div class="sec"><h2>인상 깊은 문장 · 장면 <button class="btn sm" data-act="addQuote">+ 추가</button></h2>
+      ${n.quotes.length ? `<div class="box">${n.quotes.map(q => `<blockquote class="quote"><p class="prose">${esc(q.text)}</p>
+        <div class="meta"><span>${q.kind === 'scene' ? '장면' : '문장'}${q.ep ? ` · ${esc(q.ep)}화` : ''}</span><button class="ico" data-act="delQuote" data-q="${esc(q.id)}" aria-label="삭제">×</button></div></blockquote>`).join('')}</div>`
+      : '<div class="empty" style="margin-top:0;padding:18px">저장한 문장이나 장면이 없어요.</div>'}</div>
+    <div class="row sec"><button class="btn grow" data-act="nav" data-v="novelForm" data-id="${esc(n.id)}">수정</button><button class="btn grow" data-act="delNovel">삭제</button></div>
+  </main>`;
+}
+function vNovelForm(){
+  const n = S.novels.find(x => x.id === nav.id) || {status:'연재 중', rating:0};
+  return bar(nav.id ? '작품 수정' : '새 작품 등록') + `<main><form id="f-novel" autocomplete="off">
+    <label>작품명 *<input name="title" required maxlength="120" value="${esc(n.title)}" enterkeyhint="next"></label>
+    <div class="two"><label>작가<input name="author" value="${esc(n.author)}" enterkeyhint="next"></label>
+    <label>연재 플랫폼<input name="platform" list="dl-plat" value="${esc(n.platform)}" enterkeyhint="next"></label></div>
+    <label>장르<input name="genre" list="dl-genre" value="${esc(n.genre)}" placeholder="로판, 현판, 무협…" enterkeyhint="next"></label>
+    <label>연재 상태</label><div class="chips" style="padding-top:4px">${STATUS.map(s => `<button type="button" class="chip" data-act="pickStatus" data-s="${s}" aria-pressed="${n.status === s}">${s}</button>`).join('')}</div>
+    <input type="hidden" name="status" value="${esc(n.status)}">
+    <div class="two"><label>읽은 회차<input name="readEp" type="number" inputmode="numeric" min="0" value="${n.readEp || ''}"></label>
+    <label>전체 회차<input name="totalEp" type="number" inputmode="numeric" min="0" value="${n.totalEp || ''}" placeholder="모르면 비워 두기"></label></div>
+    <label>진행 상황<input name="progress" value="${esc(n.progress)}" placeholder="예: 2부 시작, 외전 대기"></label>
+    <label>별점</label><div class="starpick" id="starpick">${[1,2,3,4,5].map(i => `<button type="button" data-act="star" data-n="${i}" aria-label="${i}점">${i <= n.rating ? '★' : '☆'}</button>`).join('')}</div>
+    <input type="hidden" name="rating" value="${n.rating || 0}">
+    <label>감상 · 메모<textarea name="review" rows="5">${esc(n.review)}</textarea></label>
+    ${datalists()}
+    <div class="formbtns"><button type="button" class="btn" data-act="back">취소</button><button class="btn dark">저장</button></div>
+  </form></main>`;
+}
+function datalists(){
+  const u = k => [...new Set(S.novels.map(n => n[k]).filter(Boolean))];
+  return `<datalist id="dl-plat">${[...new Set([...u('platform'), '카카오페이지','네이버 시리즈','리디','문피아','조아라','노벨피아'])].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="dl-genre">${u('genre').map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+}
+
+// ---------- 음악 ----------
+let mq = {tab:'songs', q:''};
+function vMusic(){
+  return bar(mq.tab === 'songs' ? '곡 목록' : '플레이리스트') + `<main>
+    <div class="seg"><button data-act="mtab" data-t="songs" aria-pressed="${mq.tab === 'songs'}">곡 ${S.songs.length}</button><button data-act="mtab" data-t="pls" aria-pressed="${mq.tab === 'pls'}">플레이리스트 ${S.playlists.length}</button></div>
+    ${mq.tab === 'songs' ? `
+      <div class="row" style="margin-top:14px"><input class="search grow" id="msearch" type="search" placeholder="곡 · 아티스트 · 앨범 검색" value="${esc(mq.q)}"><button class="btn dark" data-act="nav" data-v="songForm">+ 곡</button></div>
+      <div id="mlist">${songList()}</div>`
+    : `
+      <div class="row" style="margin-top:14px"><div class="grow meta">곡을 골라 나만의 순서로 묶어요.</div><button class="btn dark" data-act="nav" data-v="playlistForm">+ 새 리스트</button></div>
+      ${!S.playlists.length ? '<div class="empty">아직 플레이리스트가 없어요.</div>'
+        : `<ul class="list">${S.playlists.map(p => `<li><button class="card" data-act="nav" data-v="playlist" data-id="${esc(p.id)}"><h3>${esc(p.name)}</h3>
+          <div class="meta">${p.songIds.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}</div>
+          ${p.songIds.length ? `<div class="meta">${esc(p.songIds.slice(0,3).map(id => S.songs.find(s => s.id === id)?.title).filter(Boolean).join(' / '))}${p.songIds.length > 3 ? ' …' : ''}</div>` : ''}</button></li>`).join('')}</ul>`}`}
+  </main>`;
+}
+function songList(){
+  const q = mq.q.trim().toLowerCase();
+  const songs = S.songs.filter(s => !q || [s.title, s.artist, s.album, s.genre].join(' ').toLowerCase().includes(q)).sort((a,b) => b.created - a.created);
+  return !S.songs.length ? `<div class="empty">아직 등록한 음악이 없어요.<br>곡을 먼저 등록한 다음 플레이리스트를 만들 수 있어요.<br><button class="btn" data-act="nav" data-v="songForm">첫 곡 등록하기</button></div>`
+    : !songs.length ? '<div class="empty">검색 결과가 없어요.</div>'
+    : `<ul class="list">${songs.map(s => `<li><button class="card" data-act="nav" data-v="song" data-id="${esc(s.id)}"><h3>${esc(s.title)}</h3>
+        <div class="meta">${esc([s.artist, s.album].filter(Boolean).join(' · '))}</div>
+        ${s.genre || inPl(s.id).length ? `<div class="meta">${s.genre ? `<span class="badge">${esc(s.genre)}</span>` : ''}${inPl(s.id).length ? `플레이리스트 ${inPl(s.id).length}개` : ''}</div>` : ''}</button></li>`).join('')}</ul>`;
+}
+const inPl = id => S.playlists.filter(p => p.songIds.includes(id));
+function vSong(){
+  const s = S.songs.find(x => x.id === nav.id); if (!s) return notFound();
+  return bar('곡 상세') + `<main>
+    <div class="big">${s.genre ? `<span class="badge">${esc(s.genre)}</span>` : ''}<h2>${esc(s.title)}</h2><div class="meta" style="font-size:14px">${esc(s.artist) || '아티스트 미입력'}</div></div>
+    <div class="sec box"><dl class="info"><dt>아티스트</dt><dd>${esc(s.artist) || '-'}</dd><dt>앨범</dt><dd>${esc(s.album) || '-'}</dd><dt>장르</dt><dd>${esc(s.genre) || '-'}</dd><dt>등록일</dt><dd>${fmtDate(s.created)}</dd></dl></div>
+    ${s.lyrics ? `<div class="sec"><h2>좋아하는 가사</h2><div class="box"><blockquote class="quote"><p class="prose">${esc(s.lyrics)}</p></blockquote></div></div>` : ''}
+    <div class="sec"><h2>감상 · 메모</h2><div class="box">${s.memo ? `<p class="prose">${esc(s.memo)}</p>` : '<p class="meta" style="margin:0">아직 남긴 메모가 없어요.</p>'}</div></div>
+    <div class="sec"><h2>플레이리스트에 담기</h2>
+      ${S.playlists.length ? `<div class="box" style="padding:4px 10px">${S.playlists.map(p => `<label class="check"><input type="checkbox" data-act="togglePl" data-p="${esc(p.id)}" ${p.songIds.includes(s.id) ? 'checked' : ''}><span>${esc(p.name)} <span class="meta">${p.songIds.length}곡</span></span></label>`).join('')}</div>`
+        : `<div class="empty" style="margin-top:0;padding:18px">플레이리스트가 없어요.<br><button class="btn sm" data-act="nav" data-v="playlistForm">새 플레이리스트</button></div>`}</div>
+    <div class="row sec"><button class="btn grow" data-act="nav" data-v="songForm" data-id="${esc(s.id)}">수정</button><button class="btn grow" data-act="delSong">삭제</button></div>
+  </main>`;
+}
+function vSongForm(){
+  const s = S.songs.find(x => x.id === nav.id) || {};
+  const g = [...new Set(S.songs.map(x => x.genre).filter(Boolean))];
+  return bar(nav.id ? '곡 수정' : '새 곡 등록') + `<main><form id="f-song" autocomplete="off">
+    <label>곡명 *<input name="title" required maxlength="120" value="${esc(s.title)}" enterkeyhint="next"></label>
+    <label>아티스트<input name="artist" value="${esc(s.artist)}" enterkeyhint="next"></label>
+    <div class="two"><label>앨범명<input name="album" value="${esc(s.album)}" enterkeyhint="next"></label>
+    <label>장르<input name="genre" list="dl-sg" value="${esc(s.genre)}" enterkeyhint="next"></label></div>
+    <datalist id="dl-sg">${g.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <label>좋아하는 가사<textarea name="lyrics" rows="4">${esc(s.lyrics)}</textarea></label>
+    <label>감상 · 메모<textarea name="memo" rows="4">${esc(s.memo)}</textarea></label>
+    <div class="formbtns"><button type="button" class="btn" data-act="back">취소</button><button class="btn dark">저장</button></div>
+  </form></main>`;
+}
+function vPlaylist(){
+  const p = S.playlists.find(x => x.id === nav.id); if (!p) return notFound();
+  const rows = p.songIds.map(id => S.songs.find(s => s.id === id)).filter(Boolean);
+  return bar('플레이리스트') + `<main>
+    <div class="big"><h2>${esc(p.name)}</h2><div class="meta" style="font-size:14px">${rows.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}</div></div>
+    <div class="sec"><h2>수록곡 <button class="btn sm dark" data-act="addToPl">+ 곡 추가</button></h2>
+    ${rows.length ? `<div style="display:grid;gap:6px">${rows.map((s,i) => `<div class="pl-row"><span class="n">${i+1}</span>
+        <button class="t" data-act="nav" data-v="song" data-id="${esc(s.id)}">${esc(s.title)}<div class="meta">${esc(s.artist)}</div></button>
+        <span class="ctl"><button class="ico" data-act="mv" data-i="${i}" data-d="-1" aria-label="위로" ${i ? '' : 'disabled'}>▲</button><button class="ico" data-act="mv" data-i="${i}" data-d="1" aria-label="아래로" ${i < rows.length-1 ? '' : 'disabled'}>▼</button><button class="ico" data-act="rmFromPl" data-i="${i}" aria-label="빼기">×</button></span></div>`).join('')}</div>`
+      : `<div class="empty" style="margin-top:0">${S.songs.length ? '곡 추가를 눌러 담아 보세요.' : '먼저 곡 목록에서 음악을 등록해 주세요.'}</div>`}</div>
+    <div class="row sec"><button class="btn grow" data-act="nav" data-v="playlistForm" data-id="${esc(p.id)}">이름 수정</button><button class="btn grow" data-act="delPl">삭제</button></div>
+  </main>`;
+}
+function vPlaylistForm(){
+  const p = S.playlists.find(x => x.id === nav.id) || {};
+  return bar(nav.id ? '플레이리스트 수정' : '새 플레이리스트') + `<main><form id="f-pl" autocomplete="off">
+    <label>이름 *<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
+    <label>설명<input name="desc" maxlength="120" value="${esc(p.desc)}" placeholder="예: 비 오는 날 밤에"></label>
+    <div class="formbtns"><button type="button" class="btn" data-act="back">취소</button><button class="btn dark">저장</button></div>
+  </form></main>`;
+}
+
+// ---------- 랜덤 뽑기 ----------
+let gq = {type:'novel', pick:null};
+function vGacha(){
+  const pool = gq.type === 'novel' ? S.novels : S.songs;
+  const it = pool.find(x => x.id === gq.pick);
+  return bar('랜덤 뽑기') + `<main class="gacha">
+    <div class="seg"><button data-act="gtype" data-t="novel" aria-pressed="${gq.type === 'novel'}">웹소설 ${S.novels.length}</button><button data-act="gtype" data-t="song" aria-pressed="${gq.type === 'song'}">음악 ${S.songs.length}</button></div>
+    <div class="screen" id="gscreen" aria-live="polite">${it ? pickHTML(it) : pool.length
+      ? `<div class="k">READY</div><div class="t">리모컨을 눌러 뽑기</div><div class="s">등록된 ${gq.type === 'novel' ? '웹소설' : '음악'} ${pool.length}개 중 하나</div>`
+      : `<div class="k">NO SIGNAL</div><div class="t">뽑을 항목이 없어요</div><div class="s">${gq.type === 'novel' ? 'MP3 플레이어에서 웹소설을' : '이어폰에서 음악을'} 먼저 등록해 주세요.</div>`}</div>
+    <button class="remote-btn" id="remoteBtn" data-act="roll" aria-label="뽑기" ${pool.length ? '' : 'disabled'}><img class="px" src="${IMG.rem}" alt=""></button>
+    <div class="row" style="margin-top:18px">${it ? `<button class="btn grow" data-act="roll">다시 뽑기</button><button class="btn dark grow" data-act="nav" data-v="${gq.type}" data-id="${esc(it.id)}">상세 보기</button>`
+      : pool.length ? `<button class="btn dark full" data-act="roll">뽑기</button>` : `<button class="btn full" data-act="nav" data-v="${gq.type === 'novel' ? 'novelForm' : 'songForm'}">지금 등록하기</button>`}</div>
+  </main>`;
+}
+function pickHTML(it){
+  return gq.type === 'novel'
+    ? `<div class="k">TODAY'S NOVEL · ${esc(it.status)}</div><div class="t">${esc(it.title)}</div><div class="s">${esc([it.author, it.platform, it.genre].filter(Boolean).join(' · '))}</div><div class="s">${it.readEp ? it.readEp + '화까지 읽음' : ''}${it.rating ? ' ' + stars(it.rating) : ''}</div>`
+    : `<div class="k">NOW PLAYING</div><div class="t">${esc(it.title)}</div><div class="s">${esc([it.artist, it.album].filter(Boolean).join(' · '))}</div>${it.lyrics ? `<div class="s">“${esc(it.lyrics.split('\n')[0].slice(0,60))}”</div>` : ''}`;
+}
+let rolling = false;
+async function roll(){
+  const pool = gq.type === 'novel' ? S.novels : S.songs; if (!pool.length || rolling) return;
+  rolling = true;
+  let cands = pool.length > 1 ? pool.filter(x => x.id !== gq.pick) : pool;
+  const final = cands[Math.floor(Math.random() * cands.length)];
+  const scr = $('#gscreen'); $('#remoteBtn')?.classList.add('shake');
+  if (!reduce && scr) {
+    scr.classList.add('roll');
+    for (let i = 0; i < 9; i++) { const r = pool[Math.floor(Math.random()*pool.length)]; scr.innerHTML = `<div class="k">SEARCHING…</div><div class="t">${esc(r.title)}</div>`; await wait(70); }
+  }
+  gq.pick = final.id; rolling = false; render();
+}
+
+// ---------- 백업 ----------
+let exportText = '';
+function vBackup(){
+  const undo = (() => { try { return JSON.parse(localStorage.getItem(UNDO) || 'null'); } catch(e){ return null; } })();
+  return bar('백업 · 복원') + `<main>
+    <div class="box"><dl class="info"><dt>웹소설</dt><dd>${S.novels.length}개</dd><dt>음악</dt><dd>${S.songs.length}곡</dd><dt>플레이리스트</dt><dd>${S.playlists.length}개</dd><dt>마지막 백업</dt><dd>${S.meta.lastBackup ? fmtDate(S.meta.lastBackup) : '없음'}</dd></dl></div>
+    <p class="meta" style="margin-top:10px">기록은 이 기기의 이 브라우저에만 저장돼요. 브라우저 데이터 삭제, 시크릿 모드, 오랫동안 쓰지 않을 때(특히 iPhone Safari) 지워질 수 있으니 JSON 파일로 자주 백업해 두세요. 다른 기기로 옮길 때도 이 파일을 쓰면 돼요.</p>
+    <div class="sec"><h2>내보내기</h2>
+      <div class="row"><button class="btn dark grow" data-act="exportFile">JSON 파일 저장</button><button class="btn grow" data-act="exportCopy">텍스트 복사</button></div>
+      ${exportText ? `<textarea class="json" readonly id="exportBox">${esc(exportText)}</textarea><p class="meta">파일 저장이 막힌 환경이면 위 내용을 복사해 메모 앱 등에 보관하세요.</p>` : ''}</div>
+    <div class="sec"><h2>불러오기</h2>
+      <label class="btn full" style="display:flex;align-items:center;justify-content:center">JSON 파일 선택<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      <details style="margin-top:12px"><summary class="meta" style="cursor:pointer;padding:8px 0">붙여넣기로 불러오기</summary>
+        <textarea class="json" id="importText" placeholder="백업 JSON을 붙여넣으세요"></textarea>
+        <button class="btn full" style="margin-top:8px" data-act="importPaste">붙여넣은 내용 불러오기</button></details>
+      ${undo ? `<div class="box" style="margin-top:14px"><div class="meta">${fmtDate(undo.at)} 복원 직전 상태가 보관되어 있어요.</div><button class="btn sm" style="margin-top:8px" data-act="undoImport">복원 이전으로 되돌리기</button></div>` : ''}</div>
+    <div class="sec"><h2>앱처럼 쓰기</h2><p class="meta" style="margin:0">Android Chrome: 메뉴 ⋮ → 홈 화면에 추가 · iPhone Safari: 공유 버튼 → 홈 화면에 추가. 홈 화면에서 열면 전체 화면으로 실행되고, 한 번 연 뒤에는 오프라인에서도 열려요. 앱을 업데이트해도 기록은 그대로 남아요.</p></div>
+  </main>`;
+}
+const exportJSON = () => JSON.stringify({app:'MY LITTLE THINGS', version:1, exportedAt:new Date().toISOString(), data:{novels:S.novels, songs:S.songs, playlists:S.playlists}}, null, 2);
+function markBackup(){ S.meta.lastBackup = Date.now(); save(); }
+let dlCap = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(x => dlCap = x).catch(() => {}); } catch(e){}
+async function exportFile(){
+  const txt = exportJSON(), filename = `my-little-things-${today()}.json`;
+  if (dlCap) {
+    try { await dlCap.save({filename, data:txt}); markBackup(); toast('백업 파일을 저장했어요'); }
+    catch(e){ toast('저장이 취소됐어요. 텍스트 복사를 이용해도 돼요'); }
+    exportText = txt; return render();
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([txt], {type:'application/json'}));
+    const a = document.createElement('a'); a.href = url; a.download = filename;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    markBackup(); toast('백업 파일을 저장했어요');
+  } catch(e){ exportText = txt; toast('파일 저장이 막혀 있어 텍스트로 보여 드려요'); }
+  exportText = txt; render();
+}
+async function exportCopy(){
+  const txt = exportJSON(); exportText = txt;
+  try { await navigator.clipboard.writeText(txt); markBackup(); toast('백업 내용을 복사했어요'); }
+  catch(e){ toast('아래 텍스트를 길게 눌러 복사하세요'); }
+  render();
+}
+function normalize(raw){
+  const d = raw && raw.data ? raw.data : raw;
+  if (!d || !Array.isArray(d.novels) && !Array.isArray(d.songs)) throw new Error('형식');
+  const str = v => typeof v === 'string' ? v : (v == null ? '' : String(v));
+  const num = v => Math.max(0, parseInt(v) || 0);
+  const novels = (d.novels || []).filter(n => n && n.title).map(n => ({id:str(n.id) || uid(), title:str(n.title), author:str(n.author), platform:str(n.platform), genre:str(n.genre),
+    status:STATUS.includes(n.status) ? n.status : '연재 중', readEp:num(n.readEp), totalEp:num(n.totalEp), progress:str(n.progress), rating:Math.min(5, num(n.rating)), review:str(n.review),
+    quotes:(Array.isArray(n.quotes) ? n.quotes : []).filter(q => q && q.text).map(q => ({id:str(q.id) || uid(), text:str(q.text), kind:q.kind === 'scene' ? 'scene' : 'line', ep:str(q.ep)})),
+    created:+n.created || Date.now(), updated:+n.updated || +n.created || Date.now()}));
+  const songs = (d.songs || []).filter(s => s && s.title).map(s => ({id:str(s.id) || uid(), title:str(s.title), artist:str(s.artist), album:str(s.album), genre:str(s.genre), memo:str(s.memo), lyrics:str(s.lyrics), created:+s.created || Date.now()}));
+  const ids = new Set(songs.map(s => s.id));
+  const playlists = (d.playlists || []).filter(p => p && p.name).map(p => ({id:str(p.id) || uid(), name:str(p.name), desc:str(p.desc), songIds:(Array.isArray(p.songIds) ? p.songIds.map(str) : []), created:+p.created || Date.now()}));
+  return {novels, songs, playlists, ids};
+}
+async function importData(text){
+  let inc;
+  try { inc = normalize(JSON.parse(text)); } catch(e){ return dialog({title:'불러올 수 없어요', body:'MY LITTLE THINGS 백업 JSON 파일이 맞는지 확인해 주세요.', buttons:[{label:'확인', value:0, dark:true}]}); }
+  const has = S.novels.length + S.songs.length + S.playlists.length;
+  const how = await dialog({title:'백업 불러오기', body:`파일: 웹소설 ${inc.novels.length} · 음악 ${inc.songs.length} · 플레이리스트 ${inc.playlists.length}\n현재: 웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}${has ? '\n\n합치기는 지금 기록을 그대로 두고 없는 항목만 더해요. 전체 교체는 지금 기록을 지우고 파일 내용으로 바꿔요.' : ''}`,
+    buttons: has ? [{label:'합치기 (기존 기록 유지)', value:'merge', dark:true},{label:'전체 교체', value:'replace'},{label:'취소', value:null}] : [{label:'불러오기', value:'replace', dark:true},{label:'취소', value:null}]});
+  if (!how) return;
+  if (how === 'replace' && has) {
+    const ok = await dialog({title:'정말 교체할까요?', body:'지금 기록이 파일 내용으로 바뀌어요.\n직전 상태는 한 번 되돌릴 수 있도록 보관해 둘게요.', buttons:[{label:'교체', value:true, dark:true},{label:'취소', value:false}]});
+    if (!ok) return;
+  }
+  try { localStorage.setItem(UNDO, JSON.stringify({at:Date.now(), data:{novels:S.novels, songs:S.songs, playlists:S.playlists}})); } catch(e){}
+  const {ids, ...data} = inc;
+  if (how === 'replace') { S.novels = data.novels; S.songs = data.songs; S.playlists = data.playlists; }
+  else {
+    const add = (arr, inArr) => { const have = new Set(arr.map(x => x.id)); inArr.forEach(x => { if (!have.has(x.id)) arr.push(x); }); };
+    add(S.novels, data.novels); add(S.songs, data.songs); add(S.playlists, data.playlists);
+  }
+  const songIds = new Set(S.songs.map(s => s.id));
+  S.playlists.forEach(p => p.songIds = [...new Set(p.songIds)].filter(id => songIds.has(id)));
+  save(); toast('불러오기를 마쳤어요'); render();
+}
+
+function notFound(){ return bar('없는 항목') + `<main><div class="empty">이 항목이 삭제되었거나 찾을 수 없어요.<br><button class="btn" data-act="back">돌아가기</button></div></main>`; }
+
+// ---------- 렌더 ----------
+const VIEWS = {pouch:vPouch, items:() => vItems(false), novels:vNovels, novel:vNovel, novelForm:vNovelForm, music:vMusic, song:vSong, songForm:vSongForm, playlist:vPlaylist, playlistForm:vPlaylistForm, gacha:vGacha, backup:vBackup};
+function render(){
+  if (nav.v !== 'backup') exportText = '';
+  app.innerHTML = (VIEWS[nav.v] || vItems)();
+}
+
+// ---------- 이벤트 ----------
+app.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'INPUT') return;
+  const a = el.dataset.act, d = el.dataset;
+  if (a === 'open') return openPouch();
+  if (a === 'close') return closePouch();
+  if (a === 'back') return back();
+  if (a === 'nav') return go(d.v, d.id ? {id:d.id} : {});
+  // 웹소설
+  if (a === 'nstatus') { nq.status = d.s; return render(); }
+  if (a === 'ngenre') { nq.genre = d.g; return render(); }
+  if (a === 'pickStatus') { el.form.status.value = d.s; el.parentNode.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === el)); return; }
+  if (a === 'star') { const f = el.form, n = +d.n === +f.rating.value ? 0 : +d.n; f.rating.value = n; [...$('#starpick').children].forEach((b,i) => b.textContent = i < n ? '★' : '☆'); return; }
+  const novel = S.novels.find(x => x.id === nav.id);
+  if (a === 'ep' && novel) { novel.readEp = Math.max(0, (novel.readEp || 0) + +d.d); novel.updated = Date.now(); save(); return render(); }
+  if (a === 'delNovel' && novel) { if (await confirmDel(novel.title)) { S.novels = S.novels.filter(x => x !== novel); save(); toast('삭제했어요'); back(); } return; }
+  if (a === 'addQuote' && novel) return addQuote(novel);
+  if (a === 'delQuote' && novel) { if (await confirmDel('저장한 문장/장면')) { novel.quotes = novel.quotes.filter(q => q.id !== d.q); save(); render(); } return; }
+  // 음악
+  if (a === 'mtab') { mq.tab = d.t; return render(); }
+  const song = S.songs.find(x => x.id === nav.id);
+  if (a === 'delSong' && song) { if (await confirmDel(song.title)) { S.songs = S.songs.filter(x => x !== song); S.playlists.forEach(p => p.songIds = p.songIds.filter(id => id !== song.id)); save(); toast('삭제했어요'); back(); } return; }
+  const pl = S.playlists.find(x => x.id === nav.id);
+  if (a === 'mv' && pl) { const i = +d.i, j = i + +d.d; [pl.songIds[i], pl.songIds[j]] = [pl.songIds[j], pl.songIds[i]]; save(); return render(); }
+  if (a === 'rmFromPl' && pl) { pl.songIds.splice(+d.i, 1); save(); return render(); }
+  if (a === 'addToPl' && pl) return addToPl(pl);
+  if (a === 'delPl' && pl) { if (await confirmDel(pl.name)) { S.playlists = S.playlists.filter(x => x !== pl); save(); toast('삭제했어요 (곡은 그대로 남아요)'); mq.tab = 'pls'; back(); } return; }
+  // 뽑기
+  if (a === 'gtype') { gq = {type:d.t, pick:null}; return render(); }
+  if (a === 'roll') return roll();
+  // 백업
+  if (a === 'exportFile') return exportFile();
+  if (a === 'exportCopy') return exportCopy();
+  if (a === 'importPaste') { const t = $('#importText').value.trim(); if (t) importData(t); return; }
+  if (a === 'undoImport') {
+    const ok = await dialog({title:'되돌릴까요?', body:'지금 기록이 마지막 불러오기 직전 상태로 바뀌어요.', buttons:[{label:'되돌리기', value:true, dark:true},{label:'취소', value:false}]});
+    if (!ok) return;
+    try { const u = JSON.parse(localStorage.getItem(UNDO)); Object.assign(S, u.data); localStorage.removeItem(UNDO); save(); toast('되돌렸어요'); render(); } catch(e){ toast('되돌릴 수 없어요'); }
+  }
+});
+app.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.act === 'togglePl') {
+    const p = S.playlists.find(x => x.id === t.dataset.p); if (!p) return;
+    if (t.checked) { if (!p.songIds.includes(nav.id)) p.songIds.push(nav.id); } else p.songIds = p.songIds.filter(id => id !== nav.id);
+    save(); toast(t.checked ? `"${p.name}"에 담았어요` : `"${p.name}"에서 뺐어요`);
+  }
+  if (t.id === 'importFile' && t.files[0]) { const r = new FileReader(); r.onload = () => importData(r.result); r.readAsText(t.files[0]); t.value = ''; }
+});
+app.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'nsearch' || t.id === 'msearch') {
+    if (t.id === 'nsearch') { nq.q = t.value; $('#nlist').innerHTML = novelList(); }
+    else { mq.q = t.value; $('#mlist').innerHTML = songList(); }
+  }
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries(new FormData(f)); for (const k in v) v[k] = String(v[k]).trim();
+  if (f.id === 'f-novel') {
+    if (!v.title) return;
+    const data = {title:v.title, author:v.author, platform:v.platform, genre:v.genre, status:v.status, readEp:Math.max(0, parseInt(v.readEp) || 0), totalEp:Math.max(0, parseInt(v.totalEp) || 0), progress:v.progress, rating:+v.rating || 0, review:v.review, updated:Date.now()};
+    let n = S.novels.find(x => x.id === nav.id), ed = !!n;
+    if (n) Object.assign(n, data); else { n = Object.assign({id:uid(), quotes:[], created:Date.now()}, data); S.novels.push(n); }
+    save(); afterSave('novel', n.id, ed);
+  }
+  if (f.id === 'f-song') {
+    if (!v.title) return;
+    const data = {title:v.title, artist:v.artist, album:v.album, genre:v.genre, memo:v.memo, lyrics:v.lyrics};
+    let s = S.songs.find(x => x.id === nav.id), ed = !!s;
+    if (s) Object.assign(s, data); else { s = Object.assign({id:uid(), created:Date.now()}, data); S.songs.push(s); }
+    save(); afterSave('song', s.id, ed);
+  }
+  if (f.id === 'f-pl') {
+    if (!v.name) return;
+    let p = S.playlists.find(x => x.id === nav.id), ed = !!p;
+    if (p) Object.assign(p, {name:v.name, desc:v.desc}); else { p = {id:uid(), name:v.name, desc:v.desc, songIds:[], created:Date.now()}; S.playlists.push(p); }
+    save(); afterSave('playlist', p.id, ed);
+  }
+});
+
+async function addQuote(n){
+  const html = `<form id="qform" onsubmit="return false"><label>종류</label>
+    <div class="seg" style="margin-top:4px"><button type="button" data-k="line" aria-pressed="true">문장</button><button type="button" data-k="scene" aria-pressed="false">장면</button></div>
+    <label>내용<textarea id="qtext" rows="5" placeholder="인상 깊었던 문장이나 장면"></textarea></label>
+    <label>회차 (선택)<input id="qep" inputmode="numeric" placeholder="예: 127"></label></form>`;
+  let kind = 'line';
+  const p = dialog({title:'문장 · 장면 저장', html, buttons:[{label:'저장', value:'ok', dark:true},{label:'취소', value:null}]});
+  const dlg = document.querySelector('.dlg');
+  dlg.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; dlg.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  let text = '', ep = '';
+  dlg.addEventListener('input', () => { text = $('#qtext').value.trim(); ep = $('#qep').value.trim(); });
+  setTimeout(() => $('#qtext')?.focus(), 50);
+  if (await p !== 'ok' || !text) return;
+  n.quotes.push({id:uid(), text, kind, ep}); n.updated = Date.now(); save(); toast('저장했어요'); render();
+}
+async function addToPl(pl){
+  const cand = S.songs.filter(s => !pl.songIds.includes(s.id));
+  if (!S.songs.length) return dialog({title:'등록된 곡이 없어요', body:'곡 목록에서 음악을 먼저 등록해 주세요.', buttons:[{label:'확인', value:0, dark:true}]});
+  if (!cand.length) return dialog({title:'모든 곡이 담겨 있어요', buttons:[{label:'확인', value:0, dark:true}]});
+  const html = `<div>${cand.map(s => `<label class="check"><input type="checkbox" value="${esc(s.id)}"><span>${esc(s.title)} <span class="meta">${esc(s.artist)}</span></span></label>`).join('')}</div>`;
+  const p = dialog({title:`"${pl.name}"에 담기`, html, buttons:[{label:'담기', value:'ok', dark:true},{label:'취소', value:null}]});
+  const dlg = document.querySelector('.dlg'); let chosen = [];
+  dlg.addEventListener('change', () => { chosen = [...dlg.querySelectorAll('input:checked')].map(i => i.value); });
+  if (await p !== 'ok' || !chosen.length) return;
+  pl.songIds.push(...chosen); save(); toast(`${chosen.length}곡을 담았어요`); render();
+}
+
+render();
+if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){} }
+}
+</script>
+</body>
+</html>
