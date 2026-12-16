@@ -358,23 +358,21 @@ function vMusic(){
       <div class="row" style="margin-top:14px"><input class="search grow" id="msearch" type="search" placeholder="곡 · 아티스트 · 앨범 검색" value="${esc(mq.q)}"><button class="btn dark" data-act="nav" data-v="songForm">+ 곡</button></div>
       <div id="mlist">${songList()}</div>`
     : `
-      <div class="row" style="margin-top:14px"><div class="grow meta">곡을 골라 나만의 순서로 묶어요.</div><button class="btn dark" data-act="nav" data-v="playlistForm">+ 새 리스트</button></div>
-      ${!S.playlists.length ? '<div class="empty">아직 플레이리스트가 없어요.<br>실제로 쓰는 플레이리스트 링크만 넣어 등록해도 돼요.</div>'
+      <div class="row" style="margin-top:14px"><div class="grow meta">음악 앱에서 만든 플레이리스트 링크를 모아 둬요.</div><button class="btn dark" data-act="nav" data-v="playlistForm">+ 새 리스트</button></div>
+      ${!S.playlists.length ? '<div class="empty">아직 플레이리스트가 없어요.<br>스포티파이 등에서 쓰는 플레이리스트 링크를 등록해 보세요.</div>'
         : `<ul class="list">${S.playlists.map(p => `<li><button class="card" data-act="nav" data-v="playlist" data-id="${esc(p.id)}"><h3>${esc(p.name)}</h3>
-          <div class="meta">${p.songIds.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}${p.link ? ' · ♪ 링크 있음' : ''}</div>
-          ${p.songIds.length ? `<div class="meta">${esc(p.songIds.slice(0,3).map(id => S.songs.find(s => s.id === id)?.title).filter(Boolean).join(' / '))}${p.songIds.length > 3 ? ' …' : ''}</div>` : ''}</button></li>`).join('')}</ul>`}`}
+          <div class="meta">${p.link ? '♪ 링크' : '링크 없음'}${p.desc ? ' · ' + esc(p.desc) : ''}</div></button></li>`).join('')}</ul>`}`}
   </main>`;
 }
 function songList(){
   const q = mq.q.trim().toLowerCase();
   const songs = S.songs.filter(s => !q || [s.title, s.artist, s.album, s.genre].join(' ').toLowerCase().includes(q)).sort((a,b) => b.created - a.created);
-  return !S.songs.length ? `<div class="empty">아직 등록한 음악이 없어요.<br>곡을 먼저 등록한 다음 플레이리스트를 만들 수 있어요.<br><button class="btn" data-act="nav" data-v="songForm">첫 곡 등록하기</button></div>`
+  return !S.songs.length ? `<div class="empty">아직 등록한 음악이 없어요.<br><button class="btn" data-act="nav" data-v="songForm">첫 곡 등록하기</button></div>`
     : !songs.length ? '<div class="empty">검색 결과가 없어요.</div>'
     : `<ul class="list">${songs.map(s => `<li><button class="card" data-act="nav" data-v="song" data-id="${esc(s.id)}"><h3>${esc(s.title)}</h3>
         <div class="meta">${esc([s.artist, s.album].filter(Boolean).join(' · '))}</div>
-        ${s.genre || inPl(s.id).length ? `<div class="meta">${s.genre ? `<span class="badge">${esc(s.genre)}</span>` : ''}${inPl(s.id).length ? `플레이리스트 ${inPl(s.id).length}개` : ''}</div>` : ''}${s.link ? '<div class="meta">♪ 링크 있음</div>' : ''}</button></li>`).join('')}</ul>`;
+        ${s.genre ? `<div class="meta"><span class="badge">${esc(s.genre)}</span></div>` : ''}${s.link ? '<div class="meta">♪ 링크 있음</div>' : ''}</button></li>`).join('')}</ul>`;
 }
-const inPl = id => S.playlists.filter(p => p.songIds.includes(id));
 function vSong(){
   const s = S.songs.find(x => x.id === nav.id); if (!s) return notFound();
   return bar('곡 상세') + `<main>
@@ -383,9 +381,6 @@ function vSong(){
     ${safeLink(s.link) ? `<div class="sec links">${linkBtn(s, 'btn dark full')}</div>` : ''}
     ${s.lyrics ? `<div class="sec"><h2>좋아하는 가사</h2><div class="box"><blockquote class="quote"><p class="prose">${esc(s.lyrics)}</p></blockquote></div></div>` : ''}
     <div class="sec"><h2>감상 · 메모</h2><div class="box">${s.memo ? `<p class="prose">${esc(s.memo)}</p>` : '<p class="meta" style="margin:0">아직 남긴 메모가 없어요.</p>'}</div></div>
-    <div class="sec"><h2>플레이리스트에 담기</h2>
-      ${S.playlists.length ? `<div class="box" style="padding:4px 10px">${S.playlists.map(p => `<label class="check"><input type="checkbox" data-act="togglePl" data-p="${esc(p.id)}" ${p.songIds.includes(s.id) ? 'checked' : ''}><span>${esc(p.name)} <span class="meta">${p.songIds.length}곡</span></span></label>`).join('')}</div>`
-        : `<div class="empty" style="margin-top:0;padding:18px">플레이리스트가 없어요.<br><button class="btn sm" data-act="nav" data-v="playlistForm">새 플레이리스트</button></div>`}</div>
     <div class="row sec"><button class="btn grow" data-act="nav" data-v="songForm" data-id="${esc(s.id)}">수정</button><button class="btn grow" data-act="delSong">삭제</button></div>
   </main>`;
 }
@@ -406,16 +401,11 @@ function vSongForm(){
 }
 function vPlaylist(){
   const p = S.playlists.find(x => x.id === nav.id); if (!p) return notFound();
-  const rows = p.songIds.map(id => S.songs.find(s => s.id === id)).filter(Boolean);
   return bar('플레이리스트') + `<main>
-    <div class="big"><h2>${esc(p.name)}</h2><div class="meta" style="font-size:14px">${rows.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}</div></div>
-    ${safeLink(p.link) ? `<div class="sec">${linkBtn(p, 'btn dark full')}</div>` : ''}
-    <div class="sec"><h2>수록곡 <button class="btn sm dark" data-act="addToPl">+ 곡 추가</button></h2>
-    ${rows.length ? `<div style="display:grid;gap:6px">${rows.map((s,i) => `<div class="pl-row"><span class="n">${i+1}</span>
-        <button class="t" data-act="nav" data-v="song" data-id="${esc(s.id)}">${esc(s.title)}<div class="meta">${esc(s.artist)}</div></button>
-        <span class="ctl"><button class="ico" data-act="mv" data-i="${i}" data-d="-1" aria-label="위로" ${i ? '' : 'disabled'}>▲</button><button class="ico" data-act="mv" data-i="${i}" data-d="1" aria-label="아래로" ${i < rows.length-1 ? '' : 'disabled'}>▼</button><button class="ico" data-act="rmFromPl" data-i="${i}" aria-label="빼기">×</button></span></div>`).join('')}</div>`
-      : `<div class="empty" style="margin-top:0">${S.songs.length ? '곡 추가를 눌러 담아 보세요.' : '먼저 곡 목록에서 음악을 등록해 주세요.'}</div>`}</div>
-    <div class="row sec"><button class="btn grow" data-act="nav" data-v="playlistForm" data-id="${esc(p.id)}">이름 수정</button><button class="btn grow" data-act="delPl">삭제</button></div>
+    <div class="big"><h2>${esc(p.name)}</h2>${p.desc ? `<div class="meta" style="font-size:14px">${esc(p.desc)}</div>` : ''}</div>
+    ${safeLink(p.link) ? `<div class="sec">${linkBtn(p, 'btn dark full')}</div><p class="meta" style="margin:8px 0 0">수록곡은 연결된 음악 앱에서 관리해요.</p>`
+      : `<div class="empty">아직 링크가 없어요.<br>수정에서 플레이리스트 링크를 넣어 주세요.</div>`}
+    <div class="row sec"><button class="btn grow" data-act="nav" data-v="playlistForm" data-id="${esc(p.id)}">수정</button><button class="btn grow" data-act="delPl">삭제</button></div>
   </main>`;
 }
 function vPlaylistForm(){
@@ -423,7 +413,7 @@ function vPlaylistForm(){
   return bar(nav.id ? '플레이리스트 수정' : '새 플레이리스트') + `<main><form id="f-pl" autocomplete="off">
     <label>이름 *<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
     <label>설명<input name="desc" maxlength="120" value="${esc(p.desc)}" placeholder="예: 비 오는 날 밤에"></label>
-    <label>플레이리스트 링크 (선택)<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(p.link)}" placeholder="멜론, 유튜브 뮤직 등 플레이리스트 주소"></label>
+    <label>플레이리스트 링크 *<input name="link" required type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(p.link)}" placeholder="스포티파이 등 플레이리스트 주소"></label>
     <div class="formbtns"><button type="button" class="btn" data-act="back">취소</button><button class="btn dark">저장</button></div>
   </form></main>`;
 }
@@ -730,10 +720,7 @@ app.addEventListener('click', async e => {
   const song = S.songs.find(x => x.id === nav.id);
   if (a === 'delSong' && song) { if (await confirmDel(song.title)) { S.songs = S.songs.filter(x => x !== song); S.playlists.forEach(p => p.songIds = p.songIds.filter(id => id !== song.id)); save(); toast('삭제했어요'); back(); } return; }
   const pl = S.playlists.find(x => x.id === nav.id);
-  if (a === 'mv' && pl) { const i = +d.i, j = i + +d.d; [pl.songIds[i], pl.songIds[j]] = [pl.songIds[j], pl.songIds[i]]; save(); return render(); }
-  if (a === 'rmFromPl' && pl) { pl.songIds.splice(+d.i, 1); save(); return render(); }
-  if (a === 'addToPl' && pl) return addToPl(pl);
-  if (a === 'delPl' && pl) { if (await confirmDel(pl.name)) { S.playlists = S.playlists.filter(x => x !== pl); save(); toast('삭제했어요 (곡은 그대로 남아요)'); mq.tab = 'pls'; back(); } return; }
+  if (a === 'delPl' && pl) { if (await confirmDel(pl.name)) { S.playlists = S.playlists.filter(x => x !== pl); save(); toast('삭제했어요'); mq.tab = 'pls'; back(); } return; }
   // 뽑기
   if (a === 'roll') return roll();
   if (a === 'xSend') return startSend();
@@ -751,11 +738,6 @@ app.addEventListener('click', async e => {
 });
 app.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.act === 'togglePl') {
-    const p = S.playlists.find(x => x.id === t.dataset.p); if (!p) return;
-    if (t.checked) { if (!p.songIds.includes(nav.id)) p.songIds.push(nav.id); } else p.songIds = p.songIds.filter(id => id !== nav.id);
-    save(); toast(t.checked ? `"${p.name}"에 담았어요` : `"${p.name}"에서 뺐어요`);
-  }
   if (t.id === 'importFile' && t.files[0]) { const r = new FileReader(); r.onload = () => importData(r.result); r.readAsText(t.files[0]); t.value = ''; }
 });
 app.addEventListener('input', e => {
@@ -784,6 +766,7 @@ app.addEventListener('submit', e => {
   }
   if (f.id === 'f-pl') {
     if (!v.name) return;
+    if (!safeLink(v.link)) { toast('플레이리스트 링크를 넣어 주세요'); return; }
     let p = S.playlists.find(x => x.id === nav.id), ed = !!p;
     if (p) Object.assign(p, {name:v.name, desc:v.desc, link:safeLink(v.link)}); else { p = {id:uid(), name:v.name, desc:v.desc, link:safeLink(v.link), songIds:[], created:Date.now()}; S.playlists.push(p); }
     save(); afterSave('playlist', p.id, ed);
@@ -804,17 +787,6 @@ async function addQuote(n){
   setTimeout(() => $('#qtext')?.focus(), 50);
   if (await p !== 'ok' || !text) return;
   n.quotes.push({id:uid(), text, kind, ep}); n.updated = Date.now(); save(); toast('저장했어요'); render();
-}
-async function addToPl(pl){
-  const cand = S.songs.filter(s => !pl.songIds.includes(s.id));
-  if (!S.songs.length) return dialog({title:'등록된 곡이 없어요', body:'곡 목록에서 음악을 먼저 등록해 주세요.', buttons:[{label:'확인', value:0, dark:true}]});
-  if (!cand.length) return dialog({title:'모든 곡이 담겨 있어요', buttons:[{label:'확인', value:0, dark:true}]});
-  const html = `<div>${cand.map(s => `<label class="check"><input type="checkbox" value="${esc(s.id)}"><span>${esc(s.title)} <span class="meta">${esc(s.artist)}</span></span></label>`).join('')}</div>`;
-  const p = dialog({title:`"${pl.name}"에 담기`, html, buttons:[{label:'담기', value:'ok', dark:true},{label:'취소', value:null}]});
-  const dlg = document.querySelector('.dlg'); let chosen = [];
-  dlg.addEventListener('change', () => { chosen = [...dlg.querySelectorAll('input:checked')].map(i => i.value); });
-  if (await p !== 'ok' || !chosen.length) return;
-  pl.songIds.push(...chosen); save(); toast(`${chosen.length}곡을 담았어요`); render();
 }
 
 render();
