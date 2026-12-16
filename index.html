@@ -353,9 +353,9 @@ function vMusic(){
       <div id="mlist">${songList()}</div>`
     : `
       <div class="row" style="margin-top:14px"><div class="grow meta">곡을 골라 나만의 순서로 묶어요.</div><button class="btn dark" data-act="nav" data-v="playlistForm">+ 새 리스트</button></div>
-      ${!S.playlists.length ? '<div class="empty">아직 플레이리스트가 없어요.</div>'
+      ${!S.playlists.length ? '<div class="empty">아직 플레이리스트가 없어요.<br>실제로 쓰는 플레이리스트 링크만 넣어 등록해도 돼요.</div>'
         : `<ul class="list">${S.playlists.map(p => `<li><button class="card" data-act="nav" data-v="playlist" data-id="${esc(p.id)}"><h3>${esc(p.name)}</h3>
-          <div class="meta">${p.songIds.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}</div>
+          <div class="meta">${p.songIds.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}${p.link ? ' · ♪ 링크 있음' : ''}</div>
           ${p.songIds.length ? `<div class="meta">${esc(p.songIds.slice(0,3).map(id => S.songs.find(s => s.id === id)?.title).filter(Boolean).join(' / '))}${p.songIds.length > 3 ? ' …' : ''}</div>` : ''}</button></li>`).join('')}</ul>`}`}
   </main>`;
 }
@@ -403,6 +403,7 @@ function vPlaylist(){
   const rows = p.songIds.map(id => S.songs.find(s => s.id === id)).filter(Boolean);
   return bar('플레이리스트') + `<main>
     <div class="big"><h2>${esc(p.name)}</h2><div class="meta" style="font-size:14px">${rows.length}곡${p.desc ? ' · ' + esc(p.desc) : ''}</div></div>
+    ${safeLink(p.link) ? `<div class="sec">${linkBtn(p, 'btn dark full')}</div>` : ''}
     <div class="sec"><h2>수록곡 <button class="btn sm dark" data-act="addToPl">+ 곡 추가</button></h2>
     ${rows.length ? `<div style="display:grid;gap:6px">${rows.map((s,i) => `<div class="pl-row"><span class="n">${i+1}</span>
         <button class="t" data-act="nav" data-v="song" data-id="${esc(s.id)}">${esc(s.title)}<div class="meta">${esc(s.artist)}</div></button>
@@ -416,54 +417,62 @@ function vPlaylistForm(){
   return bar(nav.id ? '플레이리스트 수정' : '새 플레이리스트') + `<main><form id="f-pl" autocomplete="off">
     <label>이름 *<input name="name" required maxlength="60" value="${esc(p.name)}"></label>
     <label>설명<input name="desc" maxlength="120" value="${esc(p.desc)}" placeholder="예: 비 오는 날 밤에"></label>
+    <label>플레이리스트 링크 (선택)<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(p.link)}" placeholder="멜론, 유튜브 뮤직 등 플레이리스트 주소"></label>
     <div class="formbtns"><button type="button" class="btn" data-act="back">취소</button><button class="btn dark">저장</button></div>
   </form></main>`;
 }
 
 // ---------- 랜덤 뽑기 ----------
-let gq = {novel:null, song:null};
+let gq = {mode:(S.meta && S.meta.gmode === 'pl') ? 'pl' : 'song', novel:null, song:null, pl:null};
 function vGacha(){
-  const n = S.novels.find(x => x.id === gq.novel), m = S.songs.find(x => x.id === gq.song);
-  const any = S.novels.length || S.songs.length, picked = n || m;
+  const pm = gq.mode === 'pl', pool = pm ? S.playlists : S.songs, label = pm ? '플레이리스트' : '곡';
+  const n = S.novels.find(x => x.id === gq.novel), m = pool.find(x => x.id === (pm ? gq.pl : gq.song));
+  const any = S.novels.length || pool.length, picked = n || m;
   return bar('랜덤 뽑기') + `<main class="gacha">
-    <p class="meta" style="margin:0">웹소설 하나 + 음악 하나를 한 쌍으로 뽑아요<br>웹소설 ${S.novels.length} · 음악 ${S.songs.length}</p>
-    <div class="screen" id="gscreen" aria-live="polite">${picked ? pairHTML(n, m) : any
-      ? `<div class="k">READY</div><div class="t">리모컨을 눌러 뽑기</div><div class="s">오늘 읽을 소설과 같이 들을 노래</div>`
-      : `<div class="k">NO SIGNAL</div><div class="t">뽑을 항목이 없어요</div><div class="s">MP3 플레이어에서 웹소설을, 이어폰에서 음악을 먼저 등록해 주세요.</div>`}</div>
+    <p class="meta" style="margin:0 0 8px">소설과 함께 뽑을 것</p>
+    <div class="seg"><button data-act="gmode" data-m="song" aria-pressed="${!pm}">곡 ${S.songs.length}</button><button data-act="gmode" data-m="pl" aria-pressed="${pm}">플레이리스트 ${S.playlists.length}</button></div>
+    <p class="meta" style="margin:10px 0 0">웹소설 하나 + ${label} 하나를 한 쌍으로 뽑아요<br>웹소설 ${S.novels.length} · ${label} ${pool.length}</p>
+    <div class="screen" id="gscreen" aria-live="polite">${picked ? pairHTML(n, m, pm) : any
+      ? `<div class="k">READY</div><div class="t">리모컨을 눌러 뽑기</div><div class="s">오늘 읽을 소설과 같이 들을 ${pm ? '플레이리스트' : '노래'}</div>`
+      : `<div class="k">NO SIGNAL</div><div class="t">뽑을 항목이 없어요</div><div class="s">MP3 플레이어에서 웹소설을, 이어폰에서 ${pm ? '플레이리스트를' : '음악을'} 먼저 등록해 주세요.</div>`}</div>
     <button class="remote-btn" id="remoteBtn" data-act="roll" aria-label="뽑기" ${any ? '' : 'disabled'}><img class="px" src="${IMG.rem}" alt=""></button>
     ${picked ? `<div class="row" style="margin-top:18px"><button class="btn dark full" data-act="roll">다시 뽑기</button></div>
       <div class="two" style="margin-top:12px">
         ${n ? `<button class="btn" data-act="nav" data-v="novel" data-id="${esc(n.id)}">소설 상세</button>` : `<button class="btn" data-act="nav" data-v="novelForm">웹소설 등록</button>`}
-        ${m ? `<button class="btn" data-act="nav" data-v="song" data-id="${esc(m.id)}">음악 상세</button>` : `<button class="btn" data-act="nav" data-v="songForm">음악 등록</button>`}
+        ${m ? `<button class="btn" data-act="nav" data-v="${pm ? 'playlist' : 'song'}" data-id="${esc(m.id)}">${pm ? '플레이리스트 상세' : '음악 상세'}</button>`
+            : `<button class="btn" data-act="nav" data-v="${pm ? 'playlistForm' : 'songForm'}">${pm ? '플레이리스트 등록' : '음악 등록'}</button>`}
       </div>
       ${m && safeLink(m.link) ? `<div style="margin-top:12px">${linkBtn(m, 'btn full')}</div>` : ''}`
-    : `<div class="row" style="margin-top:18px">${any ? `<button class="btn dark full" data-act="roll">뽑기</button>` : `<button class="btn grow" data-act="nav" data-v="novelForm">웹소설 등록</button><button class="btn grow" data-act="nav" data-v="songForm">음악 등록</button>`}</div>`}
+    : `<div class="row" style="margin-top:18px">${any ? `<button class="btn dark full" data-act="roll">뽑기</button>` : `<button class="btn grow" data-act="nav" data-v="novelForm">웹소설 등록</button><button class="btn grow" data-act="nav" data-v="${pm ? 'playlistForm' : 'songForm'}">${pm ? '플레이리스트 등록' : '음악 등록'}</button>`}</div>`}
   </main>`;
 }
-function pairHTML(n, m){
+function pairHTML(n, m, pm){
   return `<div class="k">TODAY'S NOVEL${n ? ' · ' + esc(n.status) : ''}</div>
     ${n ? `<div class="t">${esc(n.title)}</div><div class="s">${esc([n.author, n.platform, n.genre].filter(Boolean).join(' · '))}${n.readEp ? ` · ${n.readEp}화까지` : ''}${n.rating ? ' ' + stars(n.rating) : ''}</div>`
         : `<div class="s">등록된 웹소설이 없어요</div>`}
-    <div class="k" style="margin-top:14px;padding-top:12px;border-top:2px dashed #555">WITH THIS SONG ♪</div>
-    ${m ? `<div class="t">${esc(m.title)}</div><div class="s">${esc([m.artist, m.album].filter(Boolean).join(' · '))}</div>${m.lyrics ? `<div class="s">“${esc(m.lyrics.split('\n')[0].slice(0,60))}”</div>` : ''}`
-        : `<div class="s">등록된 음악이 없어요</div>`}`;
+    <div class="k" style="margin-top:14px;padding-top:12px;border-top:2px dashed #555">${pm ? 'WITH THIS PLAYLIST ♫' : 'WITH THIS SONG ♪'}</div>
+    ${m ? (pm ? `<div class="t">${esc(m.name)}</div>${m.desc ? `<div class="s">${esc(m.desc)}</div>` : ''}`
+              : `<div class="t">${esc(m.title)}</div><div class="s">${esc([m.artist, m.album].filter(Boolean).join(' · '))}</div>${m.lyrics ? `<div class="s">“${esc(m.lyrics.split('\n')[0].slice(0,60))}”</div>` : ''}`)
+        : `<div class="s">등록된 ${pm ? '플레이리스트가' : '음악이'} 없어요</div>`}`;
 }
 let rolling = false;
 const pickFrom = (pool, prev) => { const c = pool.length > 1 ? pool.filter(x => x.id !== prev) : pool; return c.length ? c[Math.floor(Math.random() * c.length)].id : null; };
 async function roll(only){
-  if (rolling || !(S.novels.length || S.songs.length)) return;
+  const pool = gq.mode === 'pl' ? S.playlists : S.songs;
+  if (rolling || !(S.novels.length || pool.length)) return;
   rolling = true;
   const next = {
-    novel: only === 'song' ? gq.novel : pickFrom(S.novels, gq.novel),
-    song: only === 'novel' ? gq.song : pickFrom(S.songs, gq.song)
+    novel: pickFrom(S.novels, gq.novel),
+    song: gq.mode === 'song' ? pickFrom(S.songs, gq.song) : gq.song,
+    pl: gq.mode === 'pl' ? pickFrom(S.playlists, gq.pl) : gq.pl
   };
   const scr = $('#gscreen'); $('#remoteBtn')?.classList.add('shake');
   if (!reduce && scr) {
     scr.classList.add('roll');
-    const all = [...S.novels, ...S.songs];
-    for (let i = 0; i < 9; i++) { const r = all[Math.floor(Math.random()*all.length)]; scr.innerHTML = `<div class="k">SEARCHING…</div><div class="t">${esc(r.title)}</div>`; await wait(70); }
+    const all = [...S.novels, ...pool];
+    for (let i = 0; i < 9; i++) { const r = all[Math.floor(Math.random()*all.length)]; scr.innerHTML = `<div class="k">SEARCHING…</div><div class="t">${esc(r.title || r.name)}</div>`; await wait(70); }
   }
-  gq = next; rolling = false; render();
+  Object.assign(gq, next); rolling = false; render();
 }
 
 // ---------- 듣기 링크 ----------
@@ -525,7 +534,7 @@ function normalize(raw){
     created:+n.created || Date.now(), updated:+n.updated || +n.created || Date.now()}));
   const songs = (d.songs || []).filter(s => s && s.title).map(s => ({id:str(s.id) || uid(), title:str(s.title), artist:str(s.artist), album:str(s.album), genre:str(s.genre), memo:str(s.memo), lyrics:str(s.lyrics), link:safeLink(s.link), created:+s.created || Date.now()}));
   const ids = new Set(songs.map(s => s.id));
-  const playlists = (d.playlists || []).filter(p => p && p.name).map(p => ({id:str(p.id) || uid(), name:str(p.name), desc:str(p.desc), songIds:(Array.isArray(p.songIds) ? p.songIds.map(str) : []), created:+p.created || Date.now()}));
+  const playlists = (d.playlists || []).filter(p => p && p.name).map(p => ({id:str(p.id) || uid(), name:str(p.name), desc:str(p.desc), link:safeLink(p.link), songIds:(Array.isArray(p.songIds) ? p.songIds.map(str) : []), created:+p.created || Date.now()}));
   return {novels, songs, playlists, ids};
 }
 async function importData(text){
@@ -588,7 +597,8 @@ app.addEventListener('click', async e => {
   if (a === 'addToPl' && pl) return addToPl(pl);
   if (a === 'delPl' && pl) { if (await confirmDel(pl.name)) { S.playlists = S.playlists.filter(x => x !== pl); save(); toast('삭제했어요 (곡은 그대로 남아요)'); mq.tab = 'pls'; back(); } return; }
   // 뽑기
-  if (a === 'roll') return roll(d.only);
+  if (a === 'roll') return roll();
+  if (a === 'gmode') { gq.mode = d.m; S.meta.gmode = d.m; save(); return render(); }
   // 백업
   if (a === 'exportFile') return exportFile();
   if (a === 'exportCopy') return exportCopy();
@@ -635,7 +645,7 @@ app.addEventListener('submit', e => {
   if (f.id === 'f-pl') {
     if (!v.name) return;
     let p = S.playlists.find(x => x.id === nav.id), ed = !!p;
-    if (p) Object.assign(p, {name:v.name, desc:v.desc}); else { p = {id:uid(), name:v.name, desc:v.desc, songIds:[], created:Date.now()}; S.playlists.push(p); }
+    if (p) Object.assign(p, {name:v.name, desc:v.desc, link:safeLink(v.link)}); else { p = {id:uid(), name:v.name, desc:v.desc, link:safeLink(v.link), songIds:[], created:Date.now()}; S.playlists.push(p); }
     save(); afterSave('playlist', p.id, ed);
   }
 });
