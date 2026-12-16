@@ -308,7 +308,7 @@ function vNovel(){
   return bar('작품 상세') + `<main>
     <div class="big"><div><span class="badge ${n.status === '연재 중' ? 'on' : ''}">${esc(n.status)}</span>${n.genre ? `<span class="badge">${esc(n.genre)}</span>` : ''}</div>
       <h2>${esc(n.title)}</h2>${n.rating ? `<div class="stars" style="font-size:18px">${stars(n.rating)}</div>` : ''}</div>
-    ${safeLink(n.link) ? `<div class="sec"><a class="btn dark full" href="${esc(safeLink(n.link))}" target="_blank" rel="noopener">▶ 읽으러 가기</a></div>` : ''}
+    ${safeLink(n.link) ? `<div class="sec"><a class="btn dark full" href="${esc(readHref(n.link))}" target="_blank" rel="noopener">▶ 읽으러 가기</a></div>` : ''}
     <div class="sec box"><dl class="info"><dt>작가</dt><dd>${esc(n.author) || '-'}</dd><dt>플랫폼</dt><dd>${esc(n.platform) || '-'}</dd><dt>등록일</dt><dd>${fmtDate(n.created)}</dd></dl></div>
     <div class="sec"><h2>읽은 회차 · 진행 상황</h2><div class="box">
       <div class="row"><div class="grow" style="font-size:20px">${n.readEp || 0}화${n.totalEp ? ` <span class="meta">/ ${n.totalEp}화 · ${pct}%</span>` : ''}</div>
@@ -439,7 +439,7 @@ function vGacha(){
             : `<button class="btn" data-act="nav" data-v="${pm ? 'playlistForm' : 'songForm'}">${pm ? '플레이리스트 등록' : '음악 등록'}</button>`}
       </div>
       ${(n && safeLink(n.link)) || (m && safeLink(m.link)) ? `<div class="two" style="margin-top:12px">
-        ${n && safeLink(n.link) ? `<a class="btn" href="${esc(safeLink(n.link))}" target="_blank" rel="noopener">▶ 읽기</a>` : '<span></span>'}
+        ${n && safeLink(n.link) ? `<a class="btn" href="${esc(readHref(n.link))}" target="_blank" rel="noopener">▶ 읽기</a>` : '<span></span>'}
         ${m && safeLink(m.link) ? linkBtn(m, 'btn') : '<span></span>'}</div>` : ''}`
     : `<div class="row" style="margin-top:18px">${any ? `<button class="btn dark full" data-act="roll">뽑기</button>` : `<button class="btn grow" data-act="nav" data-v="novelForm">웹소설 등록</button><button class="btn grow" data-act="nav" data-v="${pm ? 'playlistForm' : 'songForm'}">${pm ? '플레이리스트 등록' : '음악 등록'}</button>`}</div>`}
   </main>`;
@@ -474,7 +474,26 @@ async function roll(only){
 }
 
 // ---------- 듣기 링크 ----------
-const safeLink = u => { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch(e){ return ''; } };
+// 공유 문구째 붙여 넣어도 주소만 골라내고, 카카오페이지 주소는 작품 주소로 정리
+const firstUrl = t => { t = String(t || '').trim(); const m = t.match(/https?:\/\/[^\s<>"'\[\]]+/i); return m ? m[0] : t.split(/\s+/)[0] || ''; };
+function kakaoId(href){
+  try {
+    const x = new URL(href), h = x.hostname.replace(/^www\./, '');
+    if (h === 'link-page.kakao.com') { const m = String(x.searchParams.get('series_id') || x.searchParams.get('seriesId') || '').match(/^\d+/); return m ? m[0] : null; }
+    if (h === 'page.kakao.com' || h === 'm.page.kakao.com') { const m = x.pathname.match(/\/content\/(\d+)/) || [null, x.searchParams.get('seriesId')]; return m[1] && /^\d+$/.test(m[1]) ? m[1] : null; }
+  } catch(e){}
+  return null;
+}
+const safeLink = u => {
+  u = firstUrl(u); if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try {
+    const x = new URL(u); if (!/^https?:$/.test(x.protocol)) return '';
+    const k = kakaoId(x.href); return k ? 'https://page.kakao.com/content/' + k : x.href;
+  } catch(e){ return ''; }
+};
+// 읽으러 가기: 카카오페이지는 앱으로 바로 여는 공식 주소로
+const readHref = link => { const u = safeLink(link), k = kakaoId(u); return k ? 'https://link-page.kakao.com/open/content?series_id=' + k : u; };
 const linkBtn = (s, cls = 'btn') => { const u = safeLink(s.link); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener">♪ 듣기</a>` : ''; };
 
 // ---------- 백업 ----------
