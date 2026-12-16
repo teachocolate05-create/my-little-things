@@ -297,6 +297,7 @@ function novelCard(n){
     <div><span class="badge ${n.status === '연재 중' ? 'on' : ''}">${esc(n.status)}</span>${n.genre ? `<span class="badge">${esc(n.genre)}</span>` : ''}</div>
     <h3>${esc(n.title)}</h3>
     <div class="meta">${esc([n.author, n.platform].filter(Boolean).join(' · '))}${n.rating ? ` <span class="stars">${stars(n.rating)}</span>` : ''}</div>
+    ${n.link ? '<div class="meta">▶ 링크 있음</div>' : ''}
     <div class="meta">${n.readEp ? `${n.readEp}화까지 읽음${n.totalEp ? ` / ${n.totalEp}화` : ''}` : '읽은 회차 없음'}${n.progress ? ' · ' + esc(n.progress) : ''}</div>
     ${pct !== null ? `<div class="bar2"><i style="width:${pct}%"></i></div>` : ''}
   </button></li>`;
@@ -307,6 +308,7 @@ function vNovel(){
   return bar('작품 상세') + `<main>
     <div class="big"><div><span class="badge ${n.status === '연재 중' ? 'on' : ''}">${esc(n.status)}</span>${n.genre ? `<span class="badge">${esc(n.genre)}</span>` : ''}</div>
       <h2>${esc(n.title)}</h2>${n.rating ? `<div class="stars" style="font-size:18px">${stars(n.rating)}</div>` : ''}</div>
+    ${safeLink(n.link) ? `<div class="sec"><a class="btn dark full" href="${esc(safeLink(n.link))}" target="_blank" rel="noopener">▶ 읽으러 가기</a></div>` : ''}
     <div class="sec box"><dl class="info"><dt>작가</dt><dd>${esc(n.author) || '-'}</dd><dt>플랫폼</dt><dd>${esc(n.platform) || '-'}</dd><dt>등록일</dt><dd>${fmtDate(n.created)}</dd></dl></div>
     <div class="sec"><h2>읽은 회차 · 진행 상황</h2><div class="box">
       <div class="row"><div class="grow" style="font-size:20px">${n.readEp || 0}화${n.totalEp ? ` <span class="meta">/ ${n.totalEp}화 · ${pct}%</span>` : ''}</div>
@@ -332,6 +334,7 @@ function vNovelForm(){
     <input type="hidden" name="status" value="${esc(n.status)}">
     <div class="two"><label>읽은 회차<input name="readEp" type="number" inputmode="numeric" min="0" value="${n.readEp || ''}"></label>
     <label>전체 회차<input name="totalEp" type="number" inputmode="numeric" min="0" value="${n.totalEp || ''}" placeholder="모르면 비워 두기"></label></div>
+    <label>작품 링크 (선택)<input name="link" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(n.link)}" placeholder="카카오페이지, 네이버 시리즈 등 작품 주소"></label>
     <label>진행 상황<input name="progress" value="${esc(n.progress)}" placeholder="예: 2부 시작, 외전 대기"></label>
     <label>별점</label><div class="starpick" id="starpick">${[1,2,3,4,5].map(i => `<button type="button" data-act="star" data-n="${i}" aria-label="${i}점">${i <= n.rating ? '★' : '☆'}</button>`).join('')}</div>
     <input type="hidden" name="rating" value="${n.rating || 0}">
@@ -445,7 +448,9 @@ function vGacha(){
         ${m ? `<button class="btn" data-act="nav" data-v="${pm ? 'playlist' : 'song'}" data-id="${esc(m.id)}">${pm ? '플레이리스트 상세' : '음악 상세'}</button>`
             : `<button class="btn" data-act="nav" data-v="${pm ? 'playlistForm' : 'songForm'}">${pm ? '플레이리스트 등록' : '음악 등록'}</button>`}
       </div>
-      ${m && safeLink(m.link) ? `<div style="margin-top:12px">${linkBtn(m, 'btn full')}</div>` : ''}`
+      ${(n && safeLink(n.link)) || (m && safeLink(m.link)) ? `<div class="two" style="margin-top:12px">
+        ${n && safeLink(n.link) ? `<a class="btn" href="${esc(safeLink(n.link))}" target="_blank" rel="noopener">▶ 읽기</a>` : '<span></span>'}
+        ${m && safeLink(m.link) ? linkBtn(m, 'btn') : '<span></span>'}</div>` : ''}`
     : `<div class="row" style="margin-top:18px">${any ? `<button class="btn dark full" data-act="roll">뽑기</button>` : `<button class="btn grow" data-act="nav" data-v="novelForm">웹소설 등록</button><button class="btn grow" data-act="nav" data-v="${pm ? 'playlistForm' : 'songForm'}">${pm ? '플레이리스트 등록' : '음악 등록'}</button>`}</div>`}
   </main>`;
 }
@@ -535,7 +540,7 @@ function normalize(raw){
   const str = v => typeof v === 'string' ? v : (v == null ? '' : String(v));
   const num = v => Math.max(0, parseInt(v) || 0);
   const novels = (d.novels || []).filter(n => n && n.title).map(n => ({id:str(n.id) || uid(), title:str(n.title), author:str(n.author), platform:str(n.platform), genre:str(n.genre),
-    status:STATUS.includes(n.status) ? n.status : '연재 중', readEp:num(n.readEp), totalEp:num(n.totalEp), progress:str(n.progress), rating:Math.min(5, num(n.rating)), review:str(n.review),
+    status:STATUS.includes(n.status) ? n.status : '연재 중', readEp:num(n.readEp), totalEp:num(n.totalEp), progress:str(n.progress), link:safeLink(n.link), rating:Math.min(5, num(n.rating)), review:str(n.review),
     quotes:(Array.isArray(n.quotes) ? n.quotes : []).filter(q => q && q.text).map(q => ({id:str(q.id) || uid(), text:str(q.text), kind:q.kind === 'scene' ? 'scene' : 'line', ep:str(q.ep)})),
     created:+n.created || Date.now(), updated:+n.updated || +n.created || Date.now()}));
   const songs = (d.songs || []).filter(s => s && s.title).map(s => ({id:str(s.id) || uid(), title:str(s.title), artist:str(s.artist), album:str(s.album), genre:str(s.genre), memo:str(s.memo), lyrics:str(s.lyrics), link:safeLink(s.link), created:+s.created || Date.now()}));
@@ -765,7 +770,7 @@ app.addEventListener('submit', e => {
   const f = e.target, v = Object.fromEntries(new FormData(f)); for (const k in v) v[k] = String(v[k]).trim();
   if (f.id === 'f-novel') {
     if (!v.title) return;
-    const data = {title:v.title, author:v.author, platform:v.platform, genre:v.genre, status:v.status, readEp:Math.max(0, parseInt(v.readEp) || 0), totalEp:Math.max(0, parseInt(v.totalEp) || 0), progress:v.progress, rating:+v.rating || 0, review:v.review, updated:Date.now()};
+    const data = {title:v.title, author:v.author, platform:v.platform, genre:v.genre, status:v.status, readEp:Math.max(0, parseInt(v.readEp) || 0), totalEp:Math.max(0, parseInt(v.totalEp) || 0), progress:v.progress, link:safeLink(v.link), rating:+v.rating || 0, review:v.review, updated:Date.now()};
     let n = S.novels.find(x => x.id === nav.id), ed = !!n;
     if (n) Object.assign(n, data); else { n = Object.assign({id:uid(), quotes:[], created:Date.now()}, data); S.novels.push(n); }
     save(); afterSave('novel', n.id, ed);
