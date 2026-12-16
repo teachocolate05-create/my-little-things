@@ -278,7 +278,6 @@ function vNovels(){
   const genres = [...new Set(S.novels.map(n => n.genre).filter(Boolean))].sort();
   return bar('작품 목록') + `<main>
     <div class="row"><input class="search grow" id="nsearch" type="search" placeholder="작품명 · 작가 · 플랫폼 검색" value="${esc(nq.q)}"><button class="btn dark" data-act="nav" data-v="novelForm">+ 등록</button></div>
-    <div class="xfer"><span class="meta">다른 기기로 기록 옮기기</span><span class="row" style="gap:8px"><button class="btn sm" data-act="xSend">보내기</button><button class="btn sm" data-act="xRecv">받기</button></span></div>
     <div class="chips">${['', ...STATUS].map(s => `<button class="chip" data-act="nstatus" data-s="${esc(s)}" aria-pressed="${nq.status === s}">${s || '전체'}</button>`).join('')}</div>
     ${genres.length ? `<div class="chips" style="padding-top:0">${['', ...genres].map(g => `<button class="chip" data-act="ngenre" data-g="${esc(g)}" aria-pressed="${nq.genre === g}">${g ? esc(g) : '모든 장르'}</button>`).join('')}</div>` : ''}
     <div id="nlist">${novelList()}</div>
@@ -489,7 +488,10 @@ function vBackup(){
   const undo = (() => { try { return JSON.parse(localStorage.getItem(UNDO) || 'null'); } catch(e){ return null; } })();
   return bar('백업 · 복원') + `<main>
     <div class="box"><dl class="info"><dt>웹소설</dt><dd>${S.novels.length}개</dd><dt>음악</dt><dd>${S.songs.length}곡</dd><dt>플레이리스트</dt><dd>${S.playlists.length}개</dd><dt>마지막 백업</dt><dd>${S.meta.lastBackup ? fmtDate(S.meta.lastBackup) : '없음'}</dd></dl></div>
-    <p class="meta" style="margin-top:10px">기록은 이 기기의 이 브라우저에만 저장돼요. 브라우저 데이터 삭제, 시크릿 모드, 오랫동안 쓰지 않을 때(특히 iPhone Safari) 지워질 수 있으니 JSON 파일로 자주 백업해 두세요. 다른 기기로 옮길 때도 이 파일을 쓰면 돼요.</p>
+    <p class="meta" style="margin-top:10px">기록은 이 기기의 이 브라우저에만 저장돼요. 브라우저 데이터 삭제, 시크릿 모드, 오랫동안 쓰지 않을 때(특히 iPhone Safari) 지워질 수 있으니 JSON 파일로 자주 백업해 두세요.</p>
+    <div class="sec"><h2>다른 기기로 옮기기</h2>
+      <div class="row"><button class="btn dark grow" data-act="xSend">보내기</button><button class="btn grow" data-act="xRecv">받기</button></div>
+      <p class="meta" style="margin:6px 0 0">단어를 정해 보내면, 다른 기기에서 같은 단어를 입력해 한 번만 받을 수 있어요. 두 기기 모두 앱을 열어 두세요.</p></div>
     <div class="sec"><h2>내보내기</h2>
       <div class="row"><button class="btn dark grow" data-act="exportFile">JSON 파일 저장</button><button class="btn grow" data-act="exportCopy">텍스트 복사</button></div>
       ${exportText ? `<textarea class="json" readonly id="exportBox">${esc(exportText)}</textarea><p class="meta">파일 저장이 막힌 환경이면 위 내용을 복사해 메모 앱 등에 보관하세요.</p>` : ''}</div>
