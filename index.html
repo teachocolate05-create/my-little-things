@@ -139,6 +139,9 @@ form textarea{min-height:96px;resize:vertical;line-height:1.55}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .links a,a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
 a.btn.dark{color:var(--bg)}
+.xfer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:2px dashed var(--mute)}
+.dlg input.word{display:block;width:100%;min-height:48px;font:18px var(--px);padding:8px 12px;border:2px solid var(--ink);background:var(--bg);border-radius:0;margin-top:10px}
+.dlg .status{margin-top:12px;padding:10px 12px;background:var(--bg);border:2px solid var(--ink);white-space:pre-line}
 .dim{position:fixed;inset:0;background:rgb(0 0 0/.5);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 @media(min-width:600px){.dim{align-items:center}}
 .dlg{width:100%;max-width:440px;max-height:86vh;overflow:auto;background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 #000;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -275,6 +278,7 @@ function vNovels(){
   const genres = [...new Set(S.novels.map(n => n.genre).filter(Boolean))].sort();
   return bar('작품 목록') + `<main>
     <div class="row"><input class="search grow" id="nsearch" type="search" placeholder="작품명 · 작가 · 플랫폼 검색" value="${esc(nq.q)}"><button class="btn dark" data-act="nav" data-v="novelForm">+ 등록</button></div>
+    <div class="xfer"><span class="meta">다른 기기로 기록 옮기기</span><span class="row" style="gap:8px"><button class="btn sm" data-act="xSend">보내기</button><button class="btn sm" data-act="xRecv">받기</button></span></div>
     <div class="chips">${['', ...STATUS].map(s => `<button class="chip" data-act="nstatus" data-s="${esc(s)}" aria-pressed="${nq.status === s}">${s || '전체'}</button>`).join('')}</div>
     ${genres.length ? `<div class="chips" style="padding-top:0">${['', ...genres].map(g => `<button class="chip" data-act="ngenre" data-g="${esc(g)}" aria-pressed="${nq.genre === g}">${g ? esc(g) : '모든 장르'}</button>`).join('')}</div>` : ''}
     <div id="nlist">${novelList()}</div>
@@ -537,11 +541,11 @@ function normalize(raw){
   const playlists = (d.playlists || []).filter(p => p && p.name).map(p => ({id:str(p.id) || uid(), name:str(p.name), desc:str(p.desc), link:safeLink(p.link), songIds:(Array.isArray(p.songIds) ? p.songIds.map(str) : []), created:+p.created || Date.now()}));
   return {novels, songs, playlists, ids};
 }
-async function importData(text){
+async function importData(text, src){
   let inc;
   try { inc = normalize(JSON.parse(text)); } catch(e){ return dialog({title:'불러올 수 없어요', body:'MY LITTLE THINGS 백업 JSON 파일이 맞는지 확인해 주세요.', buttons:[{label:'확인', value:0, dark:true}]}); }
   const has = S.novels.length + S.songs.length + S.playlists.length;
-  const how = await dialog({title:'백업 불러오기', body:`파일: 웹소설 ${inc.novels.length} · 음악 ${inc.songs.length} · 플레이리스트 ${inc.playlists.length}\n현재: 웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}${has ? '\n\n합치기는 지금 기록을 그대로 두고 없는 항목만 더해요. 전체 교체는 지금 기록을 지우고 파일 내용으로 바꿔요.' : ''}`,
+  const how = await dialog({title: src ? '받은 기록 넣기' : '백업 불러오기', body:`${src ? '받은 기록' : '파일'}: 웹소설 ${inc.novels.length} · 음악 ${inc.songs.length} · 플레이리스트 ${inc.playlists.length}\n현재: 웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}${has ? '\n\n합치기는 지금 기록을 그대로 두고 없는 항목만 더해요. 전체 교체는 지금 기록을 지우고 파일 내용으로 바꿔요.' : ''}`,
     buttons: has ? [{label:'합치기 (기존 기록 유지)', value:'merge', dark:true},{label:'전체 교체', value:'replace'},{label:'취소', value:null}] : [{label:'불러오기', value:'replace', dark:true},{label:'취소', value:null}]});
   if (!how) return;
   if (how === 'replace' && has) {
@@ -558,6 +562,133 @@ async function importData(text){
   const songIds = new Set(S.songs.map(s => s.id));
   S.playlists.forEach(p => p.songIds = [...new Set(p.songIds)].filter(id => songIds.has(id)));
   save(); toast('불러오기를 마쳤어요'); render();
+}
+
+// ---------- 단어로 다른 기기에 보내기 · 받기 (기기 대 기기 직접 연결) ----------
+const PEER_SRC = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+const te = new TextEncoder(), td = new TextDecoder();
+function loadPeer(){
+  if (window.Peer) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = window.__peerSrc || PEER_SRC; sc.onload = res; sc.onerror = () => rej(new Error('load')); document.head.append(sc); });
+}
+const normWord = w => String(w || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+async function peerIdFor(w){
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('mlt-id:' + w)));
+  return 'mlt-' + [...h].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+async function keyFor(w, salt){
+  const base = await crypto.subtle.importKey('raw', te.encode('mlt-key:' + w), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:200000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+}
+async function seal(w, text){
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, await keyFor(w, salt), te.encode(text));
+  return {t:'mlt', salt:salt.buffer, iv:iv.buffer, ct};
+}
+async function unseal(w, d){
+  const salt = new Uint8Array(d.salt), iv = new Uint8Array(d.iv);
+  return td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv}, await keyFor(w, salt), d.ct));
+}
+const peerOpts = () => Object.assign({debug:0}, window.__peerOpts || {});
+const netMsg = '연결 서버에 닿지 못했어요.\n인터넷 연결을 확인해 주세요. Claude 안에서 연 화면에서는 이 기능이 막혀 있어서, GitHub 사이트 주소로 열어야 해요.';
+
+function xferPanel(title, intro, goLabel){
+  const d = document.createElement('div'); d.className = 'dim';
+  d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(intro)}</p>
+    <input class="word" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="예: 소설0315" maxlength="60" enterkeyhint="go">
+    <div class="status" hidden></div>
+    <div class="acts"><button class="btn dark full" data-go>${esc(goLabel)}</button><button class="btn full" data-x>취소</button></div></div>`;
+  document.body.append(d);
+  const ui = {
+    el:d, input:d.querySelector('.word'), go:d.querySelector('[data-go]'), x:d.querySelector('[data-x]'), onClose:null,
+    status(t){ const s = d.querySelector('.status'); s.hidden = !t; s.textContent = t || ''; },
+    lock(on){ ui.input.disabled = on; ui.go.hidden = on; },
+    close(){ d.remove(); ui.onClose && ui.onClose(); }
+  };
+  ui.x.onclick = () => ui.close();
+  ui.input.addEventListener('keydown', e => { if (e.key === 'Enter') ui.go.click(); });
+  setTimeout(() => ui.input.focus(), 50);
+  return ui;
+}
+function checkWord(ui){
+  const w = normWord(ui.input.value);
+  if (w.length < 6) { ui.status('단어는 6글자 이상으로 정해 주세요.\n숫자를 섞으면 더 안전해요. 예: 소설0315'); return null; }
+  if (!window.crypto || !crypto.subtle) { ui.status('이 브라우저에서는 암호화를 쓸 수 없어서 보낼 수 없어요.'); return null; }
+  return w;
+}
+
+function startSend(){
+  if (!(S.novels.length + S.songs.length + S.playlists.length)) return dialog({title:'보낼 기록이 없어요', buttons:[{label:'확인', value:0, dark:true}]});
+  const ui = xferPanel('다른 기기로 보내기', `웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}을 보내요.\n단어를 정하고, 받는 기기에서 같은 단어를 입력하면 한 번만 넘어가요. 두 기기 모두 앱을 열어 두세요.`, '보내기 시작');
+  let peer = null, timer = null, sent = false;
+  const stop = () => { clearInterval(timer); try { peer && peer.destroy(); } catch(e){} peer = null; };
+  ui.onClose = stop;
+  ui.go.onclick = async () => {
+    const w = checkWord(ui); if (!w) return;
+    ui.lock(true); ui.status('준비 중…');
+    try {
+      await loadPeer();
+      const [id, payload] = await Promise.all([peerIdFor(w), seal(w, exportJSON())]);
+      peer = new Peer(id, peerOpts());
+      peer.on('open', () => {
+        let left = 300;
+        const tick = () => { ui.status(`기다리는 중 ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}\n받는 기기에서 '받기'를 누르고 같은 단어를 입력하세요.\n이 창을 닫으면 취소돼요.`); if (--left < 0) { stop(); ui.status('시간이 지나 취소됐어요. 다시 시도해 주세요.'); ui.lock(false); } };
+        tick(); timer = setInterval(tick, 1000);
+      });
+      peer.on('connection', conn => {
+        conn.on('open', () => {
+          if (sent) { conn.close(); return; }
+          sent = true; clearInterval(timer);
+          ui.status('연결됐어요. 보내는 중…'); conn.send(payload);
+        });
+        conn.on('data', d => {
+          if (d === 'ok') { ui.status('다 보냈어요! 이 단어는 이제 쓸 수 없어요.'); ui.x.textContent = '닫기'; setTimeout(stop, 800); }
+          if (d === 'bad') { ui.status('받는 쪽에서 풀지 못했어요. 다시 시도해 주세요.'); stop(); ui.lock(false); sent = false; }
+        });
+      });
+      peer.on('error', e => {
+        console.warn('mlt send', e.type);
+        if (!['unavailable-id','network','server-error','socket-error','socket-closed','browser-incompatible','invalid-id','ssl-unavailable','unavailable-id'].includes(e.type)) {
+          sent = false; ui.status('연결이 끊겼어요. 받는 기기에서 다시 \'받기\'를 눌러 주세요.'); return;
+        }
+        stop(); ui.lock(false);
+        ui.status(e.type === 'unavailable-id' ? '이 단어는 지금 다른 기기에서 쓰는 중이에요. 다른 단어로 해 주세요.' : netMsg);
+      });
+    } catch(e){ stop(); ui.lock(false); ui.status(netMsg); }
+  };
+}
+
+function startRecv(){
+  const ui = xferPanel('다른 기기에서 받기', `보내는 기기에서 먼저 '보내기'를 눌러 두고, 거기서 정한 단어를 똑같이 입력하세요.\n받은 뒤에 지금 기록과 합칠지 바꿀지 고를 수 있어요.`, '받기');
+  let peer = null, to = null;
+  const stop = () => { clearTimeout(to); try { peer && peer.destroy(); } catch(e){} peer = null; };
+  ui.onClose = stop;
+  ui.go.onclick = async () => {
+    const w = checkWord(ui); if (!w) return;
+    ui.lock(true); ui.status('찾는 중…');
+    const fail = msg => { stop(); ui.lock(false); ui.status(msg); };
+    try {
+      await loadPeer();
+      const id = await peerIdFor(w);
+      peer = new Peer(peerOpts());
+      to = setTimeout(() => fail('보내는 기기를 찾지 못했어요.\n단어가 같은지, 보내는 기기가 기다리는 중인지 확인해 주세요.'), 20000);
+      peer.on('open', () => {
+        const conn = peer.connect(id, {reliable:true});
+        conn.on('open', () => ui.status('연결됐어요. 받는 중…'));
+        conn.on('data', async d => {
+          clearTimeout(to);
+          try {
+            const text = await unseal(w, d);
+            conn.send('ok');
+            setTimeout(stop, 800);
+            ui.el.remove(); ui.onClose = null;
+            importData(text, 'peer');
+          } catch(e){ try { conn.send('bad'); } catch(_){} fail('받은 내용을 풀지 못했어요. 다시 시도해 주세요.'); }
+        });
+      });
+      peer.on('error', e => (console.warn('mlt recv', e.type), fail(e.type === 'peer-unavailable' ? '이 단어로 기다리는 기기가 없어요.\n보내는 기기에서 먼저 \'보내기\'를 눌러 두세요.' : netMsg)));
+    } catch(e){ fail(netMsg); }
+  };
 }
 
 function notFound(){ return bar('없는 항목') + `<main><div class="empty">이 항목이 삭제되었거나 찾을 수 없어요.<br><button class="btn" data-act="back">돌아가기</button></div></main>`; }
@@ -598,6 +729,8 @@ app.addEventListener('click', async e => {
   if (a === 'delPl' && pl) { if (await confirmDel(pl.name)) { S.playlists = S.playlists.filter(x => x !== pl); save(); toast('삭제했어요 (곡은 그대로 남아요)'); mq.tab = 'pls'; back(); } return; }
   // 뽑기
   if (a === 'roll') return roll();
+  if (a === 'xSend') return startSend();
+  if (a === 'xRecv') return startRecv();
   if (a === 'gmode') { gq.mode = d.m; S.meta.gmode = d.m; save(); return render(); }
   // 백업
   if (a === 'exportFile') return exportFile();
