@@ -1,7 +1,7 @@
 // MY LITTLE THINGS — 오프라인 캐시 (기록 데이터는 localStorage에 있어 업데이트해도 유지됨)
-const CACHE = 'mlt-v4';
+const CACHE = 'mlt-v5';
 const FILES = ['./', './index.html', './manifest.json',
-  './assets/pouch.png', './assets/pouch-base.png', './assets/zipper-pull.png', './assets/mp3.png', './assets/earphones.png', './assets/remote.png',
+  './assets/pouch.png', './assets/mp3.png', './assets/earphones.png', './assets/remote.png',
   './assets/icon-192.png', './assets/icon-512.png'];
 
 self.addEventListener('install', e => {
