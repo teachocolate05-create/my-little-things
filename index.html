@@ -41,14 +41,8 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges;-webkit-user-drag:n
 .obj .tag{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:var(--card);border:2px solid var(--ink);padding:1px 7px;line-height:1.5}
 .obj:active img{transform:translateY(3px)}
 .pouch{left:9%;top:25%;width:82%}
-.pouch .zip{position:absolute;left:12%;right:9%;top:6.5%;height:4.5%;pointer-events:none}
-.pouch .gap{position:absolute;right:0;top:0;height:100%;width:0;background:#111;box-shadow:0 3px 0 #555}
-.pouch .pull{position:absolute;right:-3%;top:-40%;width:7%;height:180%;background:#c9c9c9;border:3px solid #111;opacity:0}
-.pouch.opening .gap{animation:zipg .55s steps(10) forwards}
-.pouch.opening .pull{opacity:1;animation:zipp .55s steps(10) forwards}
-@keyframes zipg{to{width:100%}}
-@keyframes zipp{to{right:97%}}
-.pouch.gone{animation:poof .28s steps(4) forwards}
+.pouch canvas{display:block;width:100%;height:auto;image-rendering:pixelated;pointer-events:none}
+.pouch.gone{animation:poof .3s steps(4) forwards}
 @keyframes poof{40%{transform:scale(1.04,.92)}to{transform:scale(.6,.2) translateY(40%);opacity:0}}
 .it-mp3{left:5%;top:5%;width:52%}
 .it-rem{left:68%;top:9%;width:22%}
@@ -244,7 +238,7 @@ const brand = `<div class="brand"><h1>MY LITTLE THINGS</h1><p>personal archive</
 function vPouch(){
   return `${brand}<div class="room">
     <button class="obj pouch" id="pouch" data-act="open" aria-label="파우치 열기">
-      <img class="px" src="${IMG.pouch}" alt="소 무늬 파우치">
+      <canvas id="zcv" width="755" height="529" role="img" aria-label="소 무늬 파우치"></canvas>
     </button></div>
     <p class="hint">파우치를 눌러 열어 보세요</p>`;
 }
@@ -262,7 +256,50 @@ function vItems(anim){
   <p class="note">웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}${
     remind ? `<br>마지막 백업: ${days === null ? '아직 없음' : days + '일 전'} — 가끔 백업해 두세요` : ''}${storageOK ? '' : '<br>이 브라우저에서는 저장이 되지 않아요'}</p>`;
 }
-function openPouch(){
+// ---------- 지퍼 열기 ----------
+// 파우치 그림에서 떼어 낸 지퍼 손잡이(zipper-pull.png)가 지퍼 줄을 따라 오른쪽→왼쪽으로 움직여요
+const ZIP = {
+  base:new Image(), pull:new Image(), ready:0,
+  PULL_X:638, PULL_Y:6,
+  PATH:[[90, 55], [95, 55], [100, 55], [105, 55], [110, 55], [115, 57], [120, 57], [125, 57], [130, 57], [135, 57], [140, 57], [145, 57], [150, 57], [155, 57], [160, 57], [165, 57], [170, 57], [175, 57], [180, 57], [185, 57], [190, 57], [195, 58], [200, 58], [205, 58], [210, 58], [215, 59], [220, 62], [225, 62], [230, 62], [235, 62], [240, 62], [245, 63], [250, 63], [255, 63], [260, 63], [265, 63], [270, 63], [275, 63], [280, 63], [285, 63], [290, 65], [295, 65], [300, 65], [305, 63], [310, 63], [315, 63], [320, 63], [325, 63], [330, 63], [335, 63], [340, 63], [345, 63], [350, 63], [355, 63], [360, 63], [365, 63], [370, 63], [375, 63], [380, 63], [385, 63], [390, 63], [395, 63], [400, 63], [405, 63], [410, 63], [415, 63], [420, 63], [425, 63], [430, 62], [435, 62], [440, 60], [445, 58], [450, 58], [455, 58], [460, 58], [465, 58], [470, 58], [475, 56], [480, 55], [485, 54], [490, 54], [495, 54], [500, 54], [505, 54], [510, 54], [515, 54], [520, 54], [525, 54], [530, 53], [535, 50], [540, 50], [545, 50], [550, 50], [555, 50], [560, 50], [565, 50], [570, 50], [575, 46], [580, 45], [585, 45], [590, 45], [595, 45], [600, 45], [605, 45], [610, 45], [615, 45], [620, 46], [625, 46], [630, 48], [635, 49], [640, 50], [645, 51], [650, 51], [655, 51], [660, 53]]
+};
+ZIP.base.src = 'assets/pouch-base.png'; ZIP.pull.src = 'assets/zipper-pull.png';
+[ZIP.base, ZIP.pull].forEach(im => im.onload = () => { if (++ZIP.ready === 2) drawZip(); });
+ZIP.X_END = ZIP.PATH[ZIP.PATH.length - 1][0]; ZIP.X_START = ZIP.PATH[0][0];
+const zipY = x => { let i = ZIP.PATH.findIndex(p => p[0] >= x); if (i < 0) i = ZIP.PATH.length - 1; return ZIP.PATH[i][1]; };
+ZIP.Y0 = zipY(ZIP.X_END);
+function drawZip(cur = ZIP.X_END + 5){
+  const cv = document.getElementById('zcv'); if (!cv || ZIP.ready < 2) return;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, cv.width, cv.height); g.drawImage(ZIP.base, 0, 0);
+  for (const [x, y] of ZIP.PATH) {
+    if (x < cur) continue;
+    g.fillStyle = '#121212'; g.fillRect(x, y - 5, 5, 12);
+    g.fillStyle = '#8d8a88';
+    if ((x / 5) % 2 === 0) g.fillRect(x, y - 7, 5, 3); else g.fillRect(x, y + 7, 5, 3);
+  }
+  g.drawImage(ZIP.pull, ZIP.PULL_X + cur - ZIP.X_END, ZIP.PULL_Y + zipY(cur) - ZIP.Y0);
+}
+const ZIP_MS = 650, ZIP_PAUSE = 120, POOF_MS = 300;   // 지퍼 0.65초 + 멈춤 0.12초 + 사라짐 0.3초 ≈ 1.1초
+let zipping = false;
+async function openPouch(){
+  const p = $('#pouch'); if (!p || zipping) return;
+  if (!reduce && ZIP.ready === 2) {
+    zipping = true;
+    const t0 = performance.now();
+    await new Promise(res => {
+      const step = now => {
+        const t = Math.min(1, (now - t0) / ZIP_MS);
+        const e = t < .5 ? 2*t*t : 1 - ((-2*t + 2) ** 2) / 2;
+        drawZip(Math.max(ZIP.X_START, Math.round((ZIP.X_END - (ZIP.X_END - ZIP.X_START) * e) / 10) * 10));
+        t < 1 ? requestAnimationFrame(step) : res();
+      };
+      requestAnimationFrame(step);
+    });
+    await wait(ZIP_PAUSE);
+    p.classList.add('gone'); await wait(POOF_MS);
+    zipping = false;
+  }
   nav = {v:'items'}; try { history.replaceState(nav, ''); } catch(e){}
   render(); window.scrollTo(0, 0);
 }
@@ -714,6 +751,7 @@ const VIEWS = {pouch:vPouch, items:() => vItems(false), novels:vNovels, novel:vN
 function render(){
   if (nav.v !== 'backup') exportText = '';
   app.innerHTML = (VIEWS[nav.v] || vItems)();
+  if (nav.v === 'pouch') drawZip();
 }
 
 // ---------- 이벤트 ----------
