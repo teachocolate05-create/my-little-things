@@ -126,7 +126,8 @@ form textarea{min-height:96px;resize:vertical;line-height:1.55}
 @keyframes shk{25%{transform:translateX(-5px) rotate(-4deg)}75%{transform:translateX(5px) rotate(4deg)}}
 .screen{margin:18px auto 0;border:3px solid var(--ink);background:#151515;color:#e9e9e5;box-shadow:5px 5px 0 var(--ink);padding:18px 16px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .screen .k{font-size:11px;color:#9a9a95}
-.screen .t{font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+.screen .t{font-size:22px;line-height:1.3;word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
+.screen .s{word-break:keep-all}
 .screen .s{font-size:13px;color:#bdbdb8;overflow-wrap:anywhere}
 .screen.roll .t{animation:blink .12s steps(2) infinite}
 .links{display:flex;flex-wrap:wrap;gap:8px}
@@ -443,7 +444,7 @@ function vGacha(){
 }
 function pairHTML(n, m, pm){
   return `<div class="k">TODAY'S NOVEL${n ? ' · ' + esc(n.status) : ''}</div>
-    ${n ? `<div class="t">${esc(n.title)}</div><div class="s">${esc([n.author, n.platform, n.genre].filter(Boolean).join(' · '))}${n.readEp ? ` · ${n.readEp}화까지` : ''}${n.rating ? ' ' + stars(n.rating) : ''}</div>`
+    ${n ? `<div class="t">${esc(n.title)}</div><div class="s">${esc([n.author, n.platform, n.genre].filter(Boolean).join(' · '))}${n.readEp ? ` · ${n.readEp}화까지` : ''}</div>`
         : `<div class="s">등록된 웹소설이 없어요</div>`}
     <div class="k" style="margin-top:14px;padding-top:12px;border-top:2px dashed #555">${pm ? 'WITH THIS PLAYLIST ♫' : 'WITH THIS SONG ♪'}</div>
     ${m ? (pm ? `<div class="t">${esc(m.name)}</div>${m.desc ? `<div class="s">${esc(m.desc)}</div>` : ''}`
