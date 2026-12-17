@@ -136,6 +136,10 @@ a.btn.dark{color:var(--bg)}
 .xfer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:8px 10px;border:2px dashed var(--mute)}
 .dlg input.word{display:block;width:100%;min-height:48px;font:18px var(--px);padding:8px 12px;border:2px solid var(--ink);background:var(--bg);border-radius:0;margin-top:10px}
 .dlg .status{margin-top:12px;padding:10px 12px;background:var(--bg);border:2px solid var(--ink);white-space:pre-line}
+.seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.seg3 button{min-height:44px;border:0;background:var(--card);cursor:pointer}
+.seg3 button+button{border-left:2px solid var(--ink)}
+.seg3 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .dim{position:fixed;inset:0;background:rgb(0 0 0/.5);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:12px}
 @media(min-width:600px){.dim{align-items:center}}
 .dlg{width:100%;max-width:440px;max-height:86vh;overflow:auto;background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 #000;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -200,7 +204,7 @@ const ITEM = {
   novels:{img:'mp3', name:'MP3 플레이어', area:'웹소설 아카이브'},
   music:{img:'ear', name:'유선 이어폰', area:'음악 아카이브'},
   gacha:{img:'rem', name:'리모컨', area:'랜덤 뽑기'},
-  backup:{img:null, name:'파우치', area:'백업 · 복원'}
+  backup:{img:null, name:'파우치', area:'설정'}
 };
 const parentOf = {novel:'novels', novelForm:'novels', song:'music', songForm:'music', playlist:'music', playlistForm:'music'};
 function go(v, p = {}, push = true){
@@ -252,7 +256,7 @@ function vItems(anim){
     <button class="obj it-ear ${a}" style="animation-delay:.07s" data-act="nav" data-v="music" aria-label="유선 이어폰 – 음악 아카이브"><img class="px" src="${IMG.ear}" alt=""><span class="tag">이어폰 · 음악</span></button>
     <button class="obj it-rem ${a}" style="animation-delay:.14s" data-act="nav" data-v="gacha" aria-label="리모컨 – 랜덤 뽑기"><img class="px" src="${IMG.rem}" alt=""><span class="tag">리모컨 · 뽑기</span></button>
   </div>
-  <div class="below"><button class="btn sm" data-act="close">파우치로 돌아가기</button><button class="btn sm" data-act="nav" data-v="backup">백업 · 복원</button></div>
+  <div class="below"><button class="btn sm" data-act="close">파우치로 돌아가기</button><button class="btn sm" data-act="nav" data-v="backup">설정</button></div>
   <p class="note">웹소설 ${S.novels.length} · 음악 ${S.songs.length} · 플레이리스트 ${S.playlists.length}${
     remind ? `<br>마지막 백업: ${days === null ? '아직 없음' : days + '일 전'} — 가끔 백업해 두세요` : ''}${storageOK ? '' : '<br>이 브라우저에서는 저장이 되지 않아요'}</p>`;
 }
@@ -537,7 +541,12 @@ const linkBtn = (s, cls = 'btn') => { const u = safeLink(s.link); return u ? `<a
 let exportText = '';
 function vBackup(){
   const undo = (() => { try { return JSON.parse(localStorage.getItem(UNDO) || 'null'); } catch(e){ return null; } })();
-  return bar('백업 · 복원') + `<main>
+  const th = S.meta.theme || 'system';
+  return bar('설정') + `<main>
+    <div class="sec" style="margin-top:4px"><h2>화면 모드</h2>
+      <div class="seg3">${[['system','기기 설정'],['light','라이트'],['dark','다크']].map(([v,l]) => `<button data-act="theme" data-t="${v}" aria-pressed="${th === v}">${l}</button>`).join('')}</div>
+      <p class="meta" style="margin:6px 0 0">'기기 설정'은 폰의 다크 모드를 그대로 따라가요.</p></div>
+    <div class="sec"><h2>기록</h2></div>
     <div class="box"><dl class="info"><dt>웹소설</dt><dd>${S.novels.length}개</dd><dt>음악</dt><dd>${S.songs.length}곡</dd><dt>플레이리스트</dt><dd>${S.playlists.length}개</dd><dt>마지막 백업</dt><dd>${S.meta.lastBackup ? fmtDate(S.meta.lastBackup) : '없음'}</dd></dl></div>
     <p class="meta" style="margin-top:10px">기록은 이 기기의 이 브라우저에만 저장돼요. 브라우저 데이터 삭제, 시크릿 모드, 오랫동안 쓰지 않을 때(특히 iPhone Safari) 지워질 수 있으니 JSON 파일로 자주 백업해 두세요.</p>
     <div class="sec"><h2>다른 기기로 옮기기</h2>
@@ -780,6 +789,7 @@ app.addEventListener('click', async e => {
   if (a === 'delPl' && pl) { if (await confirmDel(pl.name)) { S.playlists = S.playlists.filter(x => x !== pl); save(); toast('삭제했어요'); mq.tab = 'pls'; back(); } return; }
   // 뽑기
   if (a === 'roll') return roll();
+  if (a === 'theme') { S.meta.theme = d.t; save(); applyTheme(); return render(); }
   if (a === 'xSend') return startSend();
   if (a === 'xRecv') return startRecv();
   if (a === 'gmode') { gq.mode = d.m; S.meta.gmode = d.m; save(); return render(); }
@@ -846,6 +856,14 @@ async function addQuote(n){
   n.quotes.push({id:uid(), text, kind, ep}); n.updated = Date.now(); save(); toast('저장했어요'); render();
 }
 
+function applyTheme(){
+  const t = S.meta.theme;
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#141414' : '#e8e8e4');
+}
+applyTheme();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch(e){}
 render();
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){} }
 }
