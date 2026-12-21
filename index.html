@@ -62,6 +62,7 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges;-webkit-user-drag:n
 
 <style>
 .bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--bg);padding:12px 0 10px;margin-top:env(safe-area-inset-top,0);border-bottom:3px solid var(--ink)}
+.nosticky .bar{position:static}
 .bar .back{flex:none;width:44px;height:44px;border:2px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);font-size:20px;cursor:pointer}
 .bar .back:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 .crumb{flex:1;font-size:12px;color:var(--mute);line-height:1.35}
@@ -684,7 +685,7 @@ const SD_HTML = `<style>
   <div id="sd-pad"></div>
   <div class="stools"><button id="sd-note" aria-pressed="false">메모</button><button id="sd-erase">지우기</button><button id="sd-undo">되돌리기</button><button id="sd-errs" aria-pressed="true">틀린 곳</button></div>
   <div class="row" style="margin-top:10px"><button class="btn grow" id="sd-restart">처음부터</button><button class="btn dark grow" id="sd-new">새 문제</button></div>
-  <p class="meta" style="text-align:center;margin-top:10px">칸을 누르고 아래 숫자를 눌러요. 모든 문제는 답이 딱 하나예요.</p>
+  <p class="meta" style="text-align:center;margin-top:10px;word-break:keep-all">칸을 누르고 아래 숫자를 눌러요.<br>모든 문제는 답이 딱 하나예요.</p>
 </div>`;
 const sdStore = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
 const SD_BOX = {4:[2,2], 6:[2,3], 9:[3,3]}, SD_HOLES = {4:[8,10,11], 6:[16,20,23], 9:[42,49,54]}, SD_LV = ['쉬움','보통','어려움'];
@@ -914,6 +915,7 @@ const VIEWS = {games:vGames, sudoku:vSudoku, pouch:vPouch, items:() => vItems(fa
 function render(){
   if (nav.v !== 'backup') exportText = '';
   app.innerHTML = (VIEWS[nav.v] || vItems)();
+  app.classList.toggle('nosticky', nav.v === 'sudoku' || nav.v === 'games');   // 게임 화면은 위 막대를 고정하지 않아요
   if (nav.v === 'sudoku') sdMount();
 }
 
