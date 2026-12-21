@@ -10,6 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LITTLE THINGS">
+
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -40,7 +41,11 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges;-webkit-user-drag:n
 .obj{position:absolute;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 .obj .tag{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;background:var(--card);border:2px solid var(--ink);padding:1px 7px;line-height:1.5}
 .obj:active img{transform:translateY(3px)}
-.pouch{left:9%;top:25%;width:82%}
+.pouch{left:9%;top:25%;width:82%;-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
+.pouch.hold img{animation:hold .6s steps(6) forwards}
+@keyframes hold{to{transform:scale(1.06,.9)}}
+.pouch.hold::after{content:'';position:absolute;left:50%;bottom:-14px;height:4px;width:0;transform:translateX(-50%);background:var(--ink);animation:holdbar .6s linear forwards}
+@keyframes holdbar{to{width:60%}}
 .pouch.gone{animation:poof .3s steps(4) forwards}
 @keyframes poof{40%{transform:scale(1.04,.92)}to{transform:scale(.6,.2) translateY(40%);opacity:0}}
 .it-mp3{left:5%;top:5%;width:52%}
@@ -204,9 +209,10 @@ const ITEM = {
   novels:{img:'mp3', name:'MP3 플레이어', area:'웹소설 아카이브'},
   music:{img:'ear', name:'유선 이어폰', area:'음악 아카이브'},
   gacha:{img:'rem', name:'리모컨', area:'랜덤 뽑기'},
-  backup:{img:null, name:'파우치', area:'설정'}
+  backup:{img:null, name:'파우치', area:'설정'},
+  games:{img:null, name:'파우치', area:'비밀 게임 방'}
 };
-const parentOf = {novel:'novels', novelForm:'novels', song:'music', songForm:'music', playlist:'music', playlistForm:'music'};
+const parentOf = {games:'pouch', sudoku:'games', novel:'novels', novelForm:'novels', song:'music', songForm:'music', playlist:'music', playlistForm:'music'};
 function go(v, p = {}, push = true){
   nav = Object.assign({v}, p);
   if (push) { try { history.pushState(nav, ''); } catch(e){} }
@@ -239,6 +245,49 @@ function bar(title){
 
 // ---------- 화면: 파우치 / 물건 ----------
 const brand = `<div class="brand"><h1>MY LITTLE THINGS</h1><p>personal archive</p></div>`;
+// ---------- 비밀 게임 방 (파우치 길게 누르기) ----------
+const GAMES = [{v:'sudoku', name:'스도쿠', sub:'숫자 퍼즐', icon:'sd'}];
+const GROOM_CSS = `<style>
+.groom{position:relative;margin-top:6px;padding:18px 14px 16px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);overflow:hidden;
+ background:var(--floor);
+ background-image:radial-gradient(ellipse 34px 24px at 12% 18%,var(--spot) 98%,transparent),radial-gradient(ellipse 26px 20px at 88% 12%,var(--spot) 98%,transparent),
+  radial-gradient(ellipse 40px 28px at 80% 78%,var(--spot) 98%,transparent),radial-gradient(ellipse 22px 18px at 18% 88%,var(--spot) 98%,transparent),radial-gradient(ellipse 18px 14px at 52% 52%,var(--spot) 98%,transparent);
+ --spot:light-dark(rgb(0 0 0/.07),rgb(255 255 255/.05))}
+.groom::before{content:'';position:absolute;inset:6px;border:2px dashed var(--mute);pointer-events:none}
+.groom-h{position:relative;text-align:center;margin-bottom:14px}
+.groom-h b{display:inline-block;font-weight:400;font-size:18px;background:var(--ink);color:var(--bg);padding:2px 12px;letter-spacing:.04em}
+.groom-h p{margin:6px 0 0;color:var(--mute);font-size:12px}
+.carts{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cart{position:relative;display:block;width:100%;border:3px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);padding:14px 8px 10px;text-align:center;cursor:pointer;
+ clip-path:polygon(0 0,32% 0,36% 6px,64% 6px,68% 0,100% 0,100% 100%,0 100%)}
+.cart:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.cart .lbl{display:block;margin:0 auto 8px;width:64px;height:64px;border:2px solid var(--ink);background:var(--bg);display:grid;place-items:center}
+.cart h3{margin:0;font-size:15px;font-weight:400}
+.cart .meta{font-size:11px}
+.cart .go{display:inline-block;margin-top:6px;font-size:11px;border:2px solid var(--ink);padding:0 6px}
+.cart.empty{border-style:dashed;box-shadow:none;background:transparent;cursor:default;color:var(--mute)}
+.cart.empty .lbl{border-style:dashed;background:transparent;font-size:22px;color:var(--mute)}
+.mini{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(3,14px);gap:2px}
+.mini i{display:grid;place-items:center;font-style:normal;font-size:10px;background:var(--card);border:1px solid var(--mute);line-height:1}
+.mini i.k{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.twinkle{position:absolute;font-size:12px;color:var(--mute);animation:tw 2.4s steps(2) infinite}
+@keyframes tw{50%{opacity:.15}}
+</style>`;
+const GICON = {sd:`<span class="mini"><i class="k">1</i><i></i><i>3</i><i></i><i class="k">2</i><i></i><i>2</i><i></i><i class="k">3</i></span>`};
+function vGames(){
+  return bar('비밀 게임 방') + `<main>${GROOM_CSS}
+    <div class="groom">
+      <span class="twinkle" style="left:16px;top:12px">✦</span><span class="twinkle" style="right:18px;top:40px;animation-delay:1.2s">✧</span>
+      <div class="groom-h"><b>비밀 게임 방</b><p>파우치 안쪽 주머니에서 찾았어요</p></div>
+      <div class="carts">
+        ${GAMES.map(gm => `<button class="cart" data-act="nav" data-v="${gm.v}"><span class="lbl">${GICON[gm.icon]}</span><h3>${gm.name}</h3><div class="meta">${gm.sub}</div><span class="go">▶ 시작</span></button>`).join('')}
+        <div class="cart empty" aria-hidden="true"><span class="lbl">?</span><h3>빈 자리</h3><div class="meta">곧 추가</div></div>
+      </div>
+    </div>
+  </main>`;
+}
+function vSudoku(){ return bar('스도쿠') + `<main>${SD_HTML}</main>`; }
+
 function vPouch(){
   return `${brand}<div class="room">
     <button class="obj pouch" id="pouch" data-act="open" aria-label="파우치 열기">
@@ -264,6 +313,18 @@ function openPouch(){
   nav = {v:'items'}; try { history.replaceState(nav, ''); } catch(e){}
   render(); window.scrollTo(0, 0);
 }
+// 길게 누르기: 0.6초 이상 누르면 게임 방
+let pressT = null, pressFired = false;
+app.addEventListener('pointerdown', e => {
+  const p = e.target.closest('#pouch'); if (!p) return;
+  pressFired = false; p.classList.add('hold');
+  pressT = setTimeout(() => { pressFired = true; p.classList.remove('hold'); buzz(30); go('games'); }, 600);
+});
+const pressEnd = () => { clearTimeout(pressT); document.querySelector('#pouch')?.classList.remove('hold'); };
+['pointerup','pointercancel','pointerleave'].forEach(ev => app.addEventListener(ev, pressEnd));
+app.addEventListener('contextmenu', e => { if (e.target.closest('#pouch')) e.preventDefault(); });
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} };
+
 function closePouch(){
   nav = {v:'pouch'}; try { history.replaceState(nav, ''); } catch(e){}
   render(); window.scrollTo(0, 0);
@@ -583,6 +644,142 @@ async function importData(text, src){
   save(); toast('불러오기를 마쳤어요'); render();
 }
 
+
+// ---------- 스도쿠 ----------
+const SD_HTML = `<style>
+#sd{--peer:light-dark(#e9e9e3,#2b2b2a);--same:light-dark(#d2d2cb,#3c3c3a);--sel:var(--ink);--user:light-dark(#4b4b47,#c6c6c1);--err:#d9534f}
+#sd .sseg{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);margin-bottom:8px}
+#sd .sseg button{min-height:38px;border:0;background:var(--card);cursor:pointer;font-size:13px}
+#sd .sseg button+button{border-left:2px solid var(--ink)}
+#sd .sseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#sd .sstat{display:flex;justify-content:space-between;gap:6px;margin:10px 0 8px;font-size:12px}
+#sd .sstat span{border:2px solid var(--ink);padding:0 7px;background:var(--card)}
+#sd-board{display:grid;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:var(--card);user-select:none}
+#sd-board button{aspect-ratio:1;border:0;border-right:1px solid var(--soft);border-bottom:1px solid var(--soft);background:var(--card);padding:0;cursor:pointer;font-size:var(--fs);line-height:1;display:grid;place-items:center;position:relative;color:var(--user)}
+#sd-board button.bR{border-right:3px solid var(--ink)}
+#sd-board button.bB{border-bottom:3px solid var(--ink)}
+#sd-board button.g{color:var(--ink)}
+#sd-board button.peer{background:var(--peer)}
+#sd-board button.same{background:var(--same)}
+#sd-board button.sel{background:var(--sel);color:var(--bg)}
+#sd-board button.err{color:var(--err)}
+#sd-board button.err::after{content:'';position:absolute;left:18%;right:18%;bottom:12%;height:2px;background:var(--err)}
+#sd .notes{display:grid;width:100%;height:100%;padding:2px;font-size:var(--ns);color:var(--mute);line-height:1}
+#sd .notes span{display:grid;place-items:center}
+#sd-pad{display:grid;gap:6px;margin-top:12px}
+#sd-pad button{min-height:46px;border:2px solid var(--ink);background:var(--card);box-shadow:2px 2px 0 var(--ink);cursor:pointer;font-size:18px}
+#sd-pad button.done{opacity:.3}
+#sd .stools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+#sd .stools button{min-height:42px;padding:0 2px;white-space:nowrap;border:2px solid var(--ink);background:var(--card);box-shadow:2px 2px 0 var(--ink);cursor:pointer;font-size:11px}
+#sd .stools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#sd-pad button:active,#sd .stools button:active{transform:translate(2px,2px);box-shadow:none}
+#sd-msg{display:none;margin-top:10px;border:2px solid var(--ink);background:var(--card);padding:8px 10px;text-align:center}
+#sd-msg.show{display:block}
+</style><div id="sd">
+  <div class="sseg" id="sd-sizes"><button data-n="4">4×4</button><button data-n="6">6×6</button><button data-n="9">9×9</button></div>
+  <div class="sseg" id="sd-levels"><button data-l="0">쉬움</button><button data-l="1">보통</button><button data-l="2">어려움</button></div>
+  <div class="sstat" style="justify-content:center"><span id="sd-left">빈칸 0</span></div>
+  <div id="sd-board" role="grid" aria-label="스도쿠 판"></div>
+  <div id="sd-msg"></div>
+  <div id="sd-pad"></div>
+  <div class="stools"><button id="sd-note" aria-pressed="false">메모</button><button id="sd-erase">지우기</button><button id="sd-undo">되돌리기</button><button id="sd-errs" aria-pressed="true">틀린 곳</button></div>
+  <div class="row" style="margin-top:10px"><button class="btn grow" id="sd-restart">처음부터</button><button class="btn dark grow" id="sd-new">새 문제</button></div>
+  <p class="meta" style="text-align:center;margin-top:10px">칸을 누르고 아래 숫자를 눌러요. 모든 문제는 답이 딱 하나예요.</p>
+</div>`;
+const sdStore = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+const SD_BOX = {4:[2,2], 6:[2,3], 9:[3,3]}, SD_HOLES = {4:[8,10,11], 6:[16,20,23], 9:[42,49,54]}, SD_LV = ['쉬움','보통','어려움'];
+let SD = null;
+function sdPeers(n){
+  const [br, bc] = SD_BOX[n], P = [];
+  for (let i = 0; i < n*n; i++) {
+    const r = Math.floor(i / n), c = i % n, set = new Set();
+    for (let k = 0; k < n; k++) { set.add(r*n + k); set.add(k*n + c); }
+    const r0 = r - r % br, c0 = c - c % bc;
+    for (let a = 0; a < br; a++) for (let b = 0; b < bc; b++) set.add((r0 + a)*n + c0 + b);
+    set.delete(i); P.push([...set]);
+  }
+  return P;
+}
+const sdShuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function sdCands(g, i, n, P){ const used = new Set(P[i].map(j => g[j])); const out = []; for (let v = 1; v <= n; v++) if (!used.has(v)) out.push(v); return out; }
+function sdFill(g, n, P){ const i = g.indexOf(0); if (i < 0) return true; for (const v of sdShuffle(sdCands(g, i, n, P))) { g[i] = v; if (sdFill(g, n, P)) return true; } g[i] = 0; return false; }
+function sdCount(g, n, P, limit){
+  let best = -1, bc = null;
+  for (let i = 0; i < g.length; i++) if (!g[i]) { const c = sdCands(g, i, n, P); if (!c.length) return 0; if (!bc || c.length < bc.length) { best = i; bc = c; if (c.length === 1) break; } }
+  if (best < 0) return 1;
+  let total = 0; for (const v of bc) { g[best] = v; total += sdCount(g, n, P, limit - total); if (total >= limit) break; }
+  g[best] = 0; return total;
+}
+function sdGenerate(n, lv){
+  const P = sdPeers(n), sol = Array(n*n).fill(0); sdFill(sol, n, P);
+  const puz = sol.slice(), want = SD_HOLES[n][lv]; let holes = 0;
+  for (const i of sdShuffle([...Array(n*n).keys()])) { if (holes >= want) break; const keep = puz[i]; puz[i] = 0; if (sdCount(puz.slice(), n, P, 2) !== 1) puz[i] = keep; else holes++; }
+  return {sol, puz};
+}
+function sdStart(n, lv, saved){
+  const G = saved || sdGenerate(n, lv);
+  SD = {n, lv, sol:G.sol, puz:G.puz, P:sdPeers(n), cur:(saved && saved.cur) || G.puz.slice(), notes:(saved && saved.notes) || Array(n*n).fill(0),
+        sel:-1, note:false, hist:[], errs:sdStore.get('sd.errs', true), done:false};
+  sdStore.set('sd.last', {n, lv}); sdDraw(); sdSave();
+}
+function sdSave(){ sdStore.set('sd.game', SD.done ? null : {n:SD.n, lv:SD.lv, sol:SD.sol, puz:SD.puz, cur:SD.cur, notes:SD.notes}); }
+function sdDraw(){
+  const b = document.getElementById('sd-board'); if (!b) return;
+  const {n} = SD, [br, bc] = SD_BOX[n];
+  b.style.gridTemplateColumns = `repeat(${n},1fr)`;
+  b.style.setProperty('--fs', {4:'26px', 6:'22px', 9:'clamp(13px,4.4vw,18px)'}[n]);
+  b.style.setProperty('--ns', {4:'11px', 6:'9px', 9:'7px'}[n]);
+  const sv = SD.sel >= 0 ? SD.cur[SD.sel] : 0, peers = SD.sel >= 0 ? new Set(SD.P[SD.sel]) : new Set();
+  b.innerHTML = SD.cur.map((v, i) => {
+    const r = Math.floor(i / n), c = i % n, cls = [];
+    if ((c + 1) % bc === 0 && c < n - 1) cls.push('bR');
+    if ((r + 1) % br === 0 && r < n - 1) cls.push('bB');
+    if (SD.puz[i]) cls.push('g');
+    if (i === SD.sel) cls.push('sel'); else if (sv && v === sv) cls.push('same'); else if (peers.has(i)) cls.push('peer');
+    if (SD.errs && !SD.puz[i] && v && SD.P[i].some(j => SD.cur[j] === v)) cls.push('err');
+    let inner = v || '';
+    if (!v && SD.notes[i]) inner = `<span class="notes" style="grid-template-columns:repeat(${n === 4 ? 2 : 3},1fr)">${Array.from({length:n}, (_, k) => `<span>${SD.notes[i] & (1 << (k+1)) ? k + 1 : ''}</span>`).join('')}</span>`;
+    return `<button class="${cls.join(' ')}" data-sdi="${i}" aria-label="${r+1}행 ${c+1}열 ${v || '빈칸'}">${inner}</button>`;
+  }).join('');
+  const pad = document.getElementById('sd-pad'); pad.style.gridTemplateColumns = `repeat(${n <= 6 ? n : 5},1fr)`;
+  pad.innerHTML = Array.from({length:n}, (_, k) => `<button data-sdv="${k+1}" class="${SD.cur.filter(x => x === k + 1).length >= n ? 'done' : ''}">${k+1}</button>`).join('');
+  document.querySelectorAll('#sd-sizes button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.n === n));
+  document.querySelectorAll('#sd-levels button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.l === SD.lv));
+  document.getElementById('sd-note').setAttribute('aria-pressed', SD.note); document.getElementById('sd-errs').setAttribute('aria-pressed', SD.errs);
+  document.getElementById('sd-left').textContent = '빈칸 ' + SD.cur.filter(x => !x).length;
+  const m = document.getElementById('sd-msg'); m.classList.toggle('show', SD.done);
+  if (SD.done) m.innerHTML = `<b style="font-weight:400;font-size:16px">다 풀었다! ✦</b><div class="meta">${n}×${n} ${SD_LV[SD.lv]}</div>`;
+}
+function sdPut(v){
+  const i = SD.sel; if (SD.done || i < 0 || SD.puz[i]) return;
+  SD.hist.push({i, v:SD.cur[i], notes:SD.notes[i]});
+  if (SD.note && v) { if (!SD.cur[i]) SD.notes[i] ^= 1 << v; }
+  else { SD.cur[i] = SD.cur[i] === v ? 0 : v; SD.notes[i] = 0; if (v && SD.cur[i] === v) SD.P[i].forEach(j => { SD.notes[j] &= ~(1 << v); }); }
+  buzz(6);
+  if (SD.cur.every((x, k) => x === SD.sol[k])) { SD.done = true; buzz(50); }
+  sdDraw(); sdSave();
+}
+function sdMount(){
+  if (SD) { SD.sel = -1; return sdDraw(); }
+  const g = sdStore.get('sd.game', null), last = sdStore.get('sd.last', {n:6, lv:0});
+  if (g && g.sol && SD_BOX[g.n]) sdStart(g.n, g.lv, g); else sdStart(last.n || 6, last.lv || 0);
+}
+app.addEventListener('click', e => {
+  if (nav.v !== 'sudoku' || !SD) return;
+  const t = e.target, c = t.closest('[data-sdi]'), v = t.closest('[data-sdv]');
+  if (c) { SD.sel = +c.dataset.sdi; return sdDraw(); }
+  if (v) return sdPut(+v.dataset.sdv);
+  const id = t.closest('button')?.id, sz = t.closest('#sd-sizes button'), lvb = t.closest('#sd-levels button');
+  if (sz) return sdStart(+sz.dataset.n, SD.lv);
+  if (lvb) return sdStart(SD.n, +lvb.dataset.l);
+  if (id === 'sd-note') { SD.note = !SD.note; return sdDraw(); }
+  if (id === 'sd-errs') { SD.errs = !SD.errs; sdStore.set('sd.errs', SD.errs); return sdDraw(); }
+  if (id === 'sd-erase' && SD.sel >= 0 && !SD.puz[SD.sel] && (SD.cur[SD.sel] || SD.notes[SD.sel])) { SD.hist.push({i:SD.sel, v:SD.cur[SD.sel], notes:SD.notes[SD.sel]}); SD.cur[SD.sel] = 0; SD.notes[SD.sel] = 0; sdDraw(); return sdSave(); }
+  if (id === 'sd-undo') { const h = SD.hist.pop(); if (!h || SD.done) return; SD.cur[h.i] = h.v; SD.notes[h.i] = h.notes; SD.sel = h.i; sdDraw(); return sdSave(); }
+  if (id === 'sd-restart') { SD.cur = SD.puz.slice(); SD.notes = Array(SD.n*SD.n).fill(0); SD.hist = []; SD.done = false; SD.sel = -1; sdDraw(); return sdSave(); }
+  if (id === 'sd-new') return sdStart(SD.n, SD.lv);
+});
+
 // ---------- 단어로 다른 기기에 보내기 · 받기 (기기 대 기기 직접 연결) ----------
 const PEER_SRC = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
 const te = new TextEncoder(), td = new TextDecoder();
@@ -713,17 +910,18 @@ function startRecv(){
 function notFound(){ return bar('없는 항목') + `<main><div class="empty">이 항목이 삭제되었거나 찾을 수 없어요.<br><button class="btn" data-act="back">돌아가기</button></div></main>`; }
 
 // ---------- 렌더 ----------
-const VIEWS = {pouch:vPouch, items:() => vItems(false), novels:vNovels, novel:vNovel, novelForm:vNovelForm, music:vMusic, song:vSong, songForm:vSongForm, playlist:vPlaylist, playlistForm:vPlaylistForm, gacha:vGacha, backup:vBackup};
+const VIEWS = {games:vGames, sudoku:vSudoku, pouch:vPouch, items:() => vItems(false), novels:vNovels, novel:vNovel, novelForm:vNovelForm, music:vMusic, song:vSong, songForm:vSongForm, playlist:vPlaylist, playlistForm:vPlaylistForm, gacha:vGacha, backup:vBackup};
 function render(){
   if (nav.v !== 'backup') exportText = '';
   app.innerHTML = (VIEWS[nav.v] || vItems)();
+  if (nav.v === 'sudoku') sdMount();
 }
 
 // ---------- 이벤트 ----------
 app.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el || el.tagName === 'INPUT') return;
   const a = el.dataset.act, d = el.dataset;
-  if (a === 'open') return openPouch();
+  if (a === 'open') { if (pressFired) { pressFired = false; return; } return openPouch(); }
   if (a === 'close') return closePouch();
   if (a === 'back') return back();
   if (a === 'nav') return go(d.v, d.id ? {id:d.id} : {});
@@ -821,6 +1019,7 @@ function applyTheme(){
 applyTheme();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch(e){}
 render();
+
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){} }
 }
 </script>
