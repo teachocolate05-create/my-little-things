@@ -688,7 +688,7 @@ const SD_HTML = `<style>
   <p class="meta" style="text-align:center;margin-top:10px;word-break:keep-all">칸을 누르고 아래 숫자를 눌러요.<br>모든 문제는 답이 딱 하나예요.</p>
 </div>`;
 const sdStore = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
-const SD_BOX = {4:[2,2], 6:[2,3], 9:[3,3]}, SD_HOLES = {4:[8,10,11], 6:[16,20,23], 9:[42,49,54]}, SD_LV = ['쉬움','보통','어려움'];
+const SD_BOX = {4:[2,2], 6:[2,3], 9:[3,3]}, SD_HOLES = {4:[8,10,11], 6:[16,20,23], 9:[42,47,52]}, SD_LV = ['쉬움','보통','어려움'];
 let SD = null;
 function sdPeers(n){
   const [br, bc] = SD_BOX[n], P = [];
