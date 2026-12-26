@@ -670,25 +670,31 @@ const SD_HTML = `<style>
 #sd-pad{display:grid;gap:6px;margin-top:12px}
 #sd-pad button{min-height:46px;border:2px solid var(--ink);background:var(--card);box-shadow:2px 2px 0 var(--ink);cursor:pointer;font-size:18px}
 #sd-pad button.done{opacity:.3}
-#sd .stools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+#sd .stools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
 #sd .stools button{min-height:42px;padding:0 2px;white-space:nowrap;border:2px solid var(--ink);background:var(--card);box-shadow:2px 2px 0 var(--ink);cursor:pointer;font-size:11px}
 #sd .stools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #sd-pad button:active,#sd .stools button:active{transform:translate(2px,2px);box-shadow:none}
+#sd-hintmsg{display:none;margin-top:10px;border:2px dashed var(--ink);background:var(--card);padding:6px 10px;font-size:13px;text-align:center;word-break:keep-all}
+#sd-hintmsg.show{display:block}
+#sd-board button.sdh{outline:3px solid var(--ink);outline-offset:-3px;animation:hintb .5s steps(2) 3}
+@keyframes hintb{50%{outline-color:transparent}}
+#sd .stools button:disabled{opacity:.45}
 #sd-msg{display:none;margin-top:10px;border:2px solid var(--ink);background:var(--card);padding:8px 10px;text-align:center}
 #sd-msg.show{display:block}
 </style><div id="sd">
-  <div class="sseg" id="sd-sizes"><button data-n="4">4×4</button><button data-n="6">6×6</button><button data-n="9">9×9</button></div>
+  <div class="sseg" id="sd-sizes" style="grid-template-columns:1fr 1fr"><button data-n="6">6×6</button><button data-n="9">9×9</button></div>
   <div class="sseg" id="sd-levels"><button data-l="0">쉬움</button><button data-l="1">보통</button><button data-l="2">어려움</button></div>
   <div class="sstat" style="justify-content:center"><span id="sd-left">빈칸 0</span></div>
   <div id="sd-board" role="grid" aria-label="스도쿠 판"></div>
+  <div id="sd-hintmsg" aria-live="polite"></div>
   <div id="sd-msg"></div>
   <div id="sd-pad"></div>
-  <div class="stools"><button id="sd-note" aria-pressed="false">메모</button><button id="sd-erase">지우기</button><button id="sd-undo">되돌리기</button><button id="sd-errs" aria-pressed="true">틀린 곳</button></div>
+  <div class="stools"><button id="sd-note" aria-pressed="false">메모</button><button id="sd-erase">지우기</button><button id="sd-undo">되돌리기</button><button id="sd-hint">힌트</button><button id="sd-errs" aria-pressed="true">틀린 곳</button></div>
   <div class="row" style="margin-top:10px"><button class="btn grow" id="sd-restart">처음부터</button><button class="btn dark grow" id="sd-new">새 문제</button></div>
   <p class="meta" style="text-align:center;margin-top:10px;word-break:keep-all">칸을 누르고 아래 숫자를 눌러요.<br>모든 문제는 답이 딱 하나예요.</p>
 </div>`;
 const sdStore = { get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
-const SD_BOX = {4:[2,2], 6:[2,3], 9:[3,3]}, SD_HOLES = {4:[8,10,11], 6:[16,20,23], 9:[42,47,52]}, SD_LV = ['쉬움','보통','어려움'];
+const SD_BOX = {4:[2,2], 6:[2,3], 9:[3,3]}, SD_HOLES = {4:[8,10,11], 6:[16,20,23], 9:[42,46,51]}, SD_LV = ['쉬움','보통','어려움'];
 let SD = null;
 function sdPeers(n){
   const [br, bc] = SD_BOX[n], P = [];
@@ -718,6 +724,7 @@ function sdGenerate(n, lv){
   return {sol, puz};
 }
 function sdStart(n, lv, saved){
+  sdHintCell = -1; sdHintText = '';
   const G = saved || sdGenerate(n, lv);
   SD = {n, lv, sol:G.sol, puz:G.puz, P:sdPeers(n), cur:(saved && saved.cur) || G.puz.slice(), notes:(saved && saved.notes) || Array(n*n).fill(0),
         sel:-1, note:false, hist:[], errs:sdStore.get('sd.errs', true), done:false};
@@ -736,6 +743,7 @@ function sdDraw(){
     if ((c + 1) % bc === 0 && c < n - 1) cls.push('bR');
     if ((r + 1) % br === 0 && r < n - 1) cls.push('bB');
     if (SD.puz[i]) cls.push('g');
+    if (i === sdHintCell) cls.push('sdh');
     if (i === SD.sel) cls.push('sel'); else if (sv && v === sv) cls.push('same'); else if (peers.has(i)) cls.push('peer');
     if (SD.errs && !SD.puz[i] && v && SD.P[i].some(j => SD.cur[j] === v)) cls.push('err');
     let inner = v || '';
@@ -748,11 +756,14 @@ function sdDraw(){
   document.querySelectorAll('#sd-levels button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.l === SD.lv));
   document.getElementById('sd-note').setAttribute('aria-pressed', SD.note); document.getElementById('sd-errs').setAttribute('aria-pressed', SD.errs);
   document.getElementById('sd-left').textContent = '빈칸 ' + SD.cur.filter(x => !x).length;
+  const hm = document.getElementById('sd-hintmsg'); hm.classList.toggle('show', !!sdHintText && !SD.done); hm.textContent = sdHintText ? '💡 ' + sdHintText : '';
+  sdHintTick();
   const m = document.getElementById('sd-msg'); m.classList.toggle('show', SD.done);
   if (SD.done) m.innerHTML = `<b style="font-weight:400;font-size:16px">다 풀었다! ✦</b><div class="meta">${n}×${n} ${SD_LV[SD.lv]}</div>`;
 }
 function sdPut(v){
   const i = SD.sel; if (SD.done || i < 0 || SD.puz[i]) return;
+  if (i === sdHintCell) { sdHintCell = -1; sdHintText = ''; }
   SD.hist.push({i, v:SD.cur[i], notes:SD.notes[i]});
   if (SD.note && v) { if (!SD.cur[i]) SD.notes[i] ^= 1 << v; }
   else { SD.cur[i] = SD.cur[i] === v ? 0 : v; SD.notes[i] = 0; if (v && SD.cur[i] === v) SD.P[i].forEach(j => { SD.notes[j] &= ~(1 << v); }); }
@@ -760,10 +771,50 @@ function sdPut(v){
   if (SD.cur.every((x, k) => x === SD.sol[k])) { SD.done = true; buzz(50); }
   sdDraw(); sdSave();
 }
+// 힌트: 지금 확실히 채울 수 있는 칸 하나와 이유 (1분에 한 번)
+const SD_HINT_GAP = 60000;
+let sdHintCell = -1, sdHintText = '';
+function sdHintLeft(){ return Math.max(0, SD_HINT_GAP - (Date.now() - sdStore.get('sd.hintAt', 0))); }
+function sdUnits(n){
+  const [br, bc] = SD_BOX[n], U = [];
+  for (let r = 0; r < n; r++) U.push({name:'가로줄', cells:[...Array(n).keys()].map(c => r*n + c)});
+  for (let c = 0; c < n; c++) U.push({name:'세로줄', cells:[...Array(n).keys()].map(r => r*n + c)});
+  for (let r0 = 0; r0 < n; r0 += br) for (let c0 = 0; c0 < n; c0 += bc) { const cells = []; for (let a = 0; a < br; a++) for (let b = 0; b < bc; b++) cells.push((r0 + a)*n + c0 + b); U.push({name:'굵은 칸', cells}); }
+  return U;
+}
+function sdFindHint(){
+  const {n, cur, sol, P} = SD, pos = i => `${Math.floor(i / n) + 1}행 ${i % n + 1}열`;
+  const wrong = cur.findIndex((v, i) => v && v !== sol[i]);
+  if (wrong >= 0) return {i:wrong, text:`${pos(wrong)}의 숫자가 틀렸어요. 지우고 다시 생각해 봐요.`};
+  const cand = i => { const used = new Set(P[i].map(j => cur[j])); const c = []; for (let v = 1; v <= n; v++) if (!used.has(v)) c.push(v); return c; };
+  const empties = cur.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+  for (const i of empties) { const c = cand(i); if (c.length === 1) return {i, text:`${pos(i)}: 들어갈 수 있는 숫자가 ${c[0]}밖에 없어요.`}; }
+  for (const u of sdUnits(n)) for (let v = 1; v <= n; v++) {
+    if (u.cells.some(i => cur[i] === v)) continue;
+    const spots = u.cells.filter(i => !cur[i] && cand(i).includes(v));
+    if (spots.length === 1) return {i:spots[0], text:`이 ${u.name}에서 ${v}이(가) 들어갈 곳은 ${pos(spots[0])}뿐이에요.`};
+  }
+  const i = empties[Math.floor(Math.random() * empties.length)];
+  return {i, text:`조금 까다로운 판이에요. ${pos(i)}은(는) ${sol[i]}이에요.`};
+}
+function sdHint(){
+  if (SD.done || sdHintLeft() > 0) return;
+  const h = sdFindHint(); if (!h || h.i < 0) return;
+  sdStore.set('sd.hintAt', Date.now()); sdHintCell = h.i; sdHintText = h.text; SD.sel = h.i; buzz(15); sdDraw();
+}
+function sdHintTick(){
+  const b = document.getElementById('sd-hint'); if (!b || !SD) return;
+  const left = sdHintLeft();
+  b.disabled = left > 0 || SD.done;
+  const sec = Math.ceil(left / 1000);
+  b.textContent = left > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '힌트';
+}
+setInterval(() => { if (nav.v === 'sudoku') sdHintTick(); }, 500);
+
 function sdMount(){
   if (SD) { SD.sel = -1; return sdDraw(); }
   const g = sdStore.get('sd.game', null), last = sdStore.get('sd.last', {n:6, lv:0});
-  if (g && g.sol && SD_BOX[g.n]) sdStart(g.n, g.lv, g); else sdStart(last.n || 6, last.lv || 0);
+  if (g && g.sol && g.n >= 6 && SD_BOX[g.n]) sdStart(g.n, g.lv, g); else sdStart(last.n >= 6 ? last.n : 6, last.lv || 0);
 }
 app.addEventListener('click', e => {
   if (nav.v !== 'sudoku' || !SD) return;
@@ -779,6 +830,7 @@ app.addEventListener('click', e => {
   if (id === 'sd-undo') { const h = SD.hist.pop(); if (!h || SD.done) return; SD.cur[h.i] = h.v; SD.notes[h.i] = h.notes; SD.sel = h.i; sdDraw(); return sdSave(); }
   if (id === 'sd-restart') { SD.cur = SD.puz.slice(); SD.notes = Array(SD.n*SD.n).fill(0); SD.hist = []; SD.done = false; SD.sel = -1; sdDraw(); return sdSave(); }
   if (id === 'sd-new') return sdStart(SD.n, SD.lv);
+  if (id === 'sd-hint') return sdHint();
 });
 
 // ---------- 단어로 다른 기기에 보내기 · 받기 (기기 대 기기 직접 연결) ----------
